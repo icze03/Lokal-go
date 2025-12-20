@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc } from "firebase/firestore";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button"
 import {
@@ -31,12 +32,35 @@ import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 
-const formSchema = z.object({
-  vendorName: z.string().min(1, { message: "Store name is required." }),
+const baseSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
   password: z.string().min(6, { message: "Password must be at least 6 characters." }),
+  role: z.enum(["vendor", "customer", "rider"]),
 });
+
+const vendorSchema = baseSchema.extend({
+  vendorName: z.string().min(1, { message: "Store name is required." }),
+});
+
+const personSchema = baseSchema.extend({
+  firstName: z.string().min(1, { message: "First name is required." }),
+  lastName: z.string().min(1, { message: "Last name is required." }),
+});
+
+const riderSchema = personSchema.extend({
+    vehicleType: z.string().min(1, { message: "Vehicle type is required." }),
+});
+
+
+const formSchema = z.discriminatedUnion("role", [
+    vendorSchema.extend({ role: z.literal("vendor")}),
+    personSchema.extend({ role: z.literal("customer")}),
+    riderSchema.extend({ role: z.literal("rider")}),
+]);
+
 
 export default function SignupPage() {
   const auth = useAuth();
@@ -44,17 +68,20 @@ export default function SignupPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
+  const [role, setRole] = useState<'vendor' | 'customer' | 'rider'>('vendor');
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      vendorName: "",
+      role: 'vendor',
       email: "",
       password: "",
     },
   });
 
-  const { formState: { isSubmitting } } = form;
+  const { formState: { isSubmitting }, watch } = form;
+  const currentRole = watch("role");
+
 
   useEffect(() => {
     if (user) {
@@ -68,18 +95,40 @@ export default function SignupPage() {
       const user = userCredential.user;
       
       if (user) {
-        const vendorRef = doc(firestore, "vendors", user.uid);
-        const vendorData = {
-            id: user.uid,
-            name: values.vendorName,
-            email: values.email,
-            // Properties from backend.json that we don't have yet
-            description: "",
-            address: "",
-            phone: "",
-        };
-        // This is a non-blocking write.
-        setDocumentNonBlocking(vendorRef, vendorData, { merge: true });
+        if(values.role === 'vendor') {
+            const vendorRef = doc(firestore, "vendors", user.uid);
+            const vendorData = {
+                id: user.uid,
+                name: values.vendorName,
+                email: values.email,
+                description: "",
+                address: "",
+                phone: "",
+            };
+            setDocumentNonBlocking(vendorRef, vendorData, { merge: true });
+        } else if (values.role === 'customer') {
+            const customerRef = doc(firestore, "customers", user.uid);
+            const customerData = {
+                id: user.uid,
+                firstName: values.firstName,
+                lastName: values.lastName,
+                email: values.email,
+                phone: "",
+                address: "",
+            };
+            setDocumentNonBlocking(customerRef, customerData, { merge: true });
+        } else if (values.role === 'rider') {
+            const riderRef = doc(firestore, "riders", user.uid);
+            const riderData = {
+                id: user.uid,
+                firstName: values.firstName,
+                lastName: values.lastName,
+                email: values.email,
+                phone: "",
+                vehicleType: values.vehicleType,
+            };
+            setDocumentNonBlocking(riderRef, riderData, { merge: true });
+        }
       }
       // The useUser hook will handle redirect on successful auth state change.
     } catch (error: any) {
@@ -109,7 +158,7 @@ export default function SignupPage() {
       <Card className="mx-auto max-w-sm">
         <CardHeader className="text-center">
           <Logo className="justify-center mb-2" />
-          <CardTitle className="text-2xl">Create a Vendor Account</CardTitle>
+          <CardTitle className="text-2xl">Create an Account</CardTitle>
           <CardDescription>
             Enter your information to get started
           </CardDescription>
@@ -119,17 +168,106 @@ export default function SignupPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
               <FormField
                 control={form.control}
-                name="vendorName"
+                name="role"
                 render={({ field }) => (
-                  <FormItem className="grid gap-2">
-                    <FormLabel>Store Name</FormLabel>
+                  <FormItem className="space-y-3">
+                    <FormLabel>I am a...</FormLabel>
                     <FormControl>
-                      <Input placeholder="My Awesome Store" {...field} />
+                      <RadioGroup
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                        className="flex space-x-4"
+                      >
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                          <FormControl>
+                            <RadioGroupItem value="vendor" />
+                          </FormControl>
+                          <Label className="font-normal">Vendor</Label>
+                        </FormItem>
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                          <FormControl>
+                            <RadioGroupItem value="customer" />
+                          </FormControl>
+                          <Label className="font-normal">Customer</Label>
+                        </FormItem>
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                          <FormControl>
+                            <RadioGroupItem value="rider" />
+                          </FormControl>
+                          <Label className="font-normal">Rider</Label>
+                        </FormItem>
+                      </RadioGroup>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+
+              {currentRole === 'vendor' && (
+                <FormField
+                  control={form.control}
+                  name="vendorName"
+                  render={({ field }) => (
+                    <FormItem className="grid gap-2">
+                      <FormLabel>Store Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="My Awesome Store" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {(currentRole === 'customer' || currentRole === 'rider') && (
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="firstName"
+                      render={({ field }) => (
+                        <FormItem className="grid gap-2">
+                          <FormLabel>First Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="John" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                     <FormField
+                      control={form.control}
+                      name="lastName"
+                      render={({ field }) => (
+                        <FormItem className="grid gap-2">
+                          <FormLabel>Last Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Doe" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </>
+              )}
+                
+              {currentRole === 'rider' && (
+                <FormField
+                    control={form.control}
+                    name="vehicleType"
+                    render={({ field }) => (
+                    <FormItem className="grid gap-2">
+                        <FormLabel>Vehicle Type</FormLabel>
+                        <FormControl>
+                        <Input placeholder="Motorcycle" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+              )}
+
               <FormField
                 control={form.control}
                 name="email"
@@ -162,7 +300,7 @@ export default function SignupPage() {
               />
               <Button type="submit" className="w-full" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Create an account
+                Create account
               </Button>
             </form>
           </Form>
