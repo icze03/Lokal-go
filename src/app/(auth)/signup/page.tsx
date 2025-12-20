@@ -76,6 +76,10 @@ export default function SignupPage() {
       role: 'vendor',
       email: "",
       password: "",
+      vendorName: "",
+      firstName: "",
+      lastName: "",
+      vehicleType: ""
     },
   });
 
