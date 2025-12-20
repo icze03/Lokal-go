@@ -99,6 +99,16 @@ export default function SettingsPage() {
 
   const form = useForm({
     resolver: zodResolver(formSchema),
+    defaultValues: {
+        email: '',
+        phone: '',
+        name: '',
+        description: '',
+        address: '',
+        firstName: '',
+        lastName: '',
+        vehicleType: '',
+    }
   });
 
   useEffect(() => {
