@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Loader2, Upload } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
@@ -16,7 +16,7 @@ import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -28,15 +28,12 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
   } from "@/components/ui/alert-dialog"
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { cn } from '@/lib/utils';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const productSchema = z.object({
   name: z.string().min(1, 'Product name is required'),
   description: z.string().min(1, 'Description is required'),
   price: z.coerce.number().positive('Price must be a positive number'),
-  imageUrl: z.string().url('Please select an image.'),
+  imageUrl: z.string().min(1, 'An image is required.').url('Please upload an image.'),
 });
 
 function DeleteProductDialog({ productId, vendorId }: { productId: string; vendorId: string }) {
@@ -74,11 +71,11 @@ function DeleteProductDialog({ productId, vendorId }: { productId: string; vendo
     );
 }
 
-const productPlaceholders = PlaceHolderImages.filter(p => p.id.startsWith('product-'));
-
 function AddProductDialog({ vendorId }: { vendorId: string }) {
     const firestore = useFirestore();
     const [open, setOpen] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [imagePreview, setImagePreview] = useState<string | null>(null);
 
     const form = useForm<z.infer<typeof productSchema>>({
         resolver: zodResolver(productSchema),
@@ -89,6 +86,19 @@ function AddProductDialog({ vendorId }: { vendorId: string }) {
             imageUrl: '',
         },
     });
+
+    const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                const dataUrl = reader.result as string;
+                form.setValue('imageUrl', dataUrl);
+                setImagePreview(dataUrl);
+            };
+            reader.readAsDataURL(file);
+        }
+    };
 
     const onSubmit = (values: z.infer<typeof productSchema>) => {
         const productsRef = collection(firestore, 'vendors', vendorId, 'products');
@@ -103,11 +113,18 @@ function AddProductDialog({ vendorId }: { vendorId: string }) {
         };
         addDocumentNonBlocking(productsRef, newProductData);
         form.reset();
+        setImagePreview(null);
         setOpen(false);
     };
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={(isOpen) => {
+            setOpen(isOpen);
+            if (!isOpen) {
+                form.reset();
+                setImagePreview(null);
+            }
+        }}>
             <DialogTrigger asChild>
                 <Button>
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Product
@@ -164,44 +181,44 @@ function AddProductDialog({ vendorId }: { vendorId: string }) {
                         <FormField
                             control={form.control}
                             name="imageUrl"
-                            render={({ field }) => (
-                                <FormItem className="space-y-3">
+                            render={() => (
+                                <FormItem>
                                     <FormLabel>Product Image</FormLabel>
                                     <FormControl>
-                                        <RadioGroup
-                                            onValueChange={field.onChange}
-                                            defaultValue={field.value}
-                                            className="grid grid-cols-3 gap-4"
-                                        >
-                                            {productPlaceholders.map((image) => (
-                                                <FormItem key={image.id} className="space-y-0">
-                                                    <FormControl>
-                                                        <RadioGroupItem value={image.imageUrl} className="sr-only" />
-                                                    </FormControl>
-                                                    <label
-                                                        htmlFor={image.imageUrl}
-                                                        className={cn(
-                                                            'cursor-pointer rounded-md border-2 border-muted bg-popover hover:bg-accent hover:text-accent-foreground',
-                                                            field.value === image.imageUrl && 'border-primary'
-                                                        )}
-                                                    >
-                                                        <Image 
-                                                            src={image.imageUrl}
-                                                            alt={image.description}
-                                                            width={150}
-                                                            height={150}
-                                                            className="aspect-square w-full object-cover rounded-md"
-                                                            data-ai-hint={image.imageHint}
-                                                        />
-                                                    </label>
-                                                </FormItem>
-                                            ))}
-                                        </RadioGroup>
+                                        <div>
+                                            <Input
+                                                type="file"
+                                                accept="image/*"
+                                                className="hidden"
+                                                ref={fileInputRef}
+                                                onChange={handleImageChange}
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() => fileInputRef.current?.click()}
+                                            >
+                                                <Upload className="mr-2 h-4 w-4" />
+                                                Upload Image
+                                            </Button>
+                                        </div>
                                     </FormControl>
                                     <FormMessage />
+                                    {imagePreview && (
+                                        <div className="mt-4">
+                                            <Image 
+                                                src={imagePreview} 
+                                                alt="Image preview" 
+                                                width={100} 
+                                                height={100}
+                                                className="rounded-md object-cover"
+                                            />
+                                        </div>
+                                    )}
                                 </FormItem>
                             )}
                         />
+
                         <DialogFooter>
                             <DialogClose asChild>
                                 <Button variant="ghost">Cancel</Button>
@@ -315,5 +332,3 @@ export default function ProductsPage() {
         </div>
     );
 }
-
-    
