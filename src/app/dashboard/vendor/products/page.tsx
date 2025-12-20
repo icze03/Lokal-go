@@ -15,8 +15,19 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useState } from 'react';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+  } from "@/components/ui/alert-dialog"
 
 const productSchema = z.object({
   name: z.string().min(1, 'Product name is required'),
@@ -24,6 +35,41 @@ const productSchema = z.object({
   price: z.coerce.number().positive('Price must be a positive number'),
   imageUrl: z.string().url('Please enter a valid image URL').optional().or(z.literal('')),
 });
+
+function DeleteProductDialog({ productId, vendorId }: { productId: string; vendorId: string }) {
+    const firestore = useFirestore();
+
+    const handleDelete = () => {
+        if (!firestore) return;
+        const productRef = doc(firestore, 'vendors', vendorId, 'products', productId);
+        deleteDocumentNonBlocking(productRef);
+    };
+
+    return (
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+                <div className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-destructive focus:bg-destructive/10">
+                    Delete
+                </div>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete this product
+                        from your store.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+                        Yes, delete product
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
 
 function AddProductDialog({ vendorId }: { vendorId: string }) {
     const firestore = useFirestore();
@@ -215,7 +261,7 @@ export default function ProductsPage() {
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                                                         <DropdownMenuItem>Edit</DropdownMenuItem>
-                                                        <DropdownMenuItem>Delete</DropdownMenuItem>
+                                                        { user && <DeleteProductDialog productId={product.id} vendorId={user.uid} />}
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                             </TableCell>
