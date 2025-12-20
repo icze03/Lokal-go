@@ -6,11 +6,13 @@ import {
     CardHeader,
     CardTitle,
   } from "@/components/ui/card"
-  import { DollarSign, Users, CreditCard, Activity, Loader2 } from "lucide-react"
-  import { useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-  import { doc } from "firebase/firestore";
+import { DollarSign, CreditCard, Activity, Loader2 } from "lucide-react"
+import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { collection, doc, query, orderBy, limit } from "firebase/firestore";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { useMemo } from "react";
 
-  
   export default function VendorDashboardPage() {
     const { user } = useUser();
     const firestore = useFirestore();
@@ -20,7 +22,50 @@ import {
         return doc(firestore, "vendors", user.uid);
     }, [firestore, user]);
 
-    const { data: vendor, isLoading } = useDoc(vendorRef);
+    const { data: vendor, isLoading: isVendorLoading } = useDoc(vendorRef);
+
+    const ordersQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(
+          collection(firestore, `vendors/${user.uid}/orders`), 
+          orderBy('createdAt', 'desc')
+        );
+    }, [user, firestore]);
+
+    const recentOrdersQuery = useMemoFirebase(() => {
+      if (!user || !firestore) return null;
+      return query(
+        collection(firestore, `vendors/${user.uid}/orders`), 
+        orderBy('createdAt', 'desc'),
+        limit(5)
+      );
+    }, [user, firestore]);
+
+    const { data: orders, isLoading: isOrdersLoading } = useCollection(ordersQuery);
+    const { data: recentOrders, isLoading: isRecentOrdersLoading } = useCollection(recentOrdersQuery);
+
+    const dashboardData = useMemo(() => {
+      if (!orders) {
+        return {
+          totalRevenue: 0,
+          totalSales: 0,
+          activeOrders: 0,
+          revenueChange: 0,
+        };
+      }
+
+      const totalRevenue = orders.reduce((acc, order) => acc + order.total, 0);
+      const totalSales = orders.length;
+      const activeOrders = orders.filter(order => order.status === 'in-progress' || order.status === 'new').length;
+
+      // Placeholder for change calculation
+      const revenueChange = 20.1;
+
+      return { totalRevenue, totalSales, activeOrders, revenueChange };
+    }, [orders]);
+
+
+    const isLoading = isVendorLoading || isOrdersLoading || isRecentOrdersLoading;
 
     if (isLoading) {
         return (
@@ -36,7 +81,7 @@ import {
             {vendor ? `${vendor.name}'s Dashboard` : "Vendor Dashboard"}
         </h1>
         
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">
@@ -45,23 +90,9 @@ import {
                 <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">$45,231.89</div>
+                <div className="text-2xl font-bold">${dashboardData.totalRevenue.toFixed(2)}</div>
                 <p className="text-xs text-muted-foreground">
-                    +20.1% from last month
-                </p>
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
-                    New Customers
-                </CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                <div className="text-2xl font-bold">+2350</div>
-                <p className="text-xs text-muted-foreground">
-                    +180.1% from last month
+                    +{dashboardData.revenueChange}% from last month
                 </p>
                 </CardContent>
             </Card>
@@ -71,9 +102,9 @@ import {
                 <CreditCard className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">+12,234</div>
+                <div className="text-2xl font-bold">+{dashboardData.totalSales}</div>
                 <p className="text-xs text-muted-foreground">
-                    +19% from last month
+                    Total orders
                 </p>
                 </CardContent>
             </Card>
@@ -85,9 +116,9 @@ import {
                 <Activity className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">12</div>
+                <div className="text-2xl font-bold">{dashboardData.activeOrders}</div>
                 <p className="text-xs text-muted-foreground">
-                    +2 since last hour
+                    Currently in progress
                 </p>
                 </CardContent>
             </Card>
@@ -95,10 +126,48 @@ import {
         <Card>
             <CardHeader>
                 <CardTitle>Recent Orders</CardTitle>
-                <CardDescription>A list of your most recent orders.</CardDescription>
+                <CardDescription>A list of your 5 most recent orders.</CardDescription>
             </CardHeader>
             <CardContent>
-                <p>Recent orders will be displayed here.</p>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Customer</TableHead>
+                  <TableHead className="hidden sm:table-cell">Status</TableHead>
+                  <TableHead className="hidden sm:table-cell">Date</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentOrders && recentOrders.length > 0 ? (
+                  recentOrders.map((order) => (
+                    <TableRow key={order.id}>
+                      <TableCell>
+                        <div className="font-medium">{order.customerName || `Customer #${order.customerId.substring(0,5)}`}</div>
+                        <div className="hidden text-sm text-muted-foreground md:inline">
+                          {order.customerEmail}
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">
+                        <Badge className="text-xs" variant={order.status === 'completed' ? 'default' : 'secondary'}>
+                          {order.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">
+                        {new Date(order.createdAt.seconds * 1000).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell className="text-right">${order.total.toFixed(2)}</TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-24 text-center">
+                      No recent orders.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
             </CardContent>
         </Card>
       </div>

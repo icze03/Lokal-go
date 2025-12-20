@@ -10,6 +10,7 @@
  * - /riders/{riderId} - Private data for a specific rider.
  * - /vendors/{vendorId}/products/{productId} - Products owned by a specific vendor.
  * - /customers/{customerId}/orders/{orderId} - Orders owned by a specific customer.
+ * - /vendors/{vendorId}/orders/{orderId} - Orders received by a specific vendor.
  * - /vendors/{vendorId}/reviews/{reviewId} - Publicly readable reviews, with writes controlled by the customer who authored the review.
  * - /blog/{blogId} - Publicly readable content.
  *
@@ -148,6 +149,20 @@ service cloud.firestore {
       allow update: if isExistingOwner(vendorId) && isIdImmutable('vendorId');
       allow delete: if isExistingOwner(vendorId);
     }
+
+    /**
+     * Vendor Order Rules
+     * @description A vendor can read and manage orders placed with them.
+     * @path /vendors/{vendorId}/orders/{orderId}
+     * @allow (read) a vendor reading their own orders: /vendors/vendor123/orders/order456 with auth.uid = 'vendor123'
+     * @deny (create) a vendor trying to create an order for themselves. Orders are created by customers.
+     * @principle Enforces document ownership and validates relational integrity between documents.
+     */
+    match /vendors/{vendorId}/orders/{orderId} {
+      allow get, list, update: if isOwner(vendorId);
+      allow create, delete: if false; // Orders are created via a different process, not directly by vendors.
+    }
+
 
     /**
      * Customer Order Rules
