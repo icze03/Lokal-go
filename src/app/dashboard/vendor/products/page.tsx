@@ -1,95 +1,239 @@
-import Image from "next/image";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { MoreHorizontal, PlusCircle } from "lucide-react";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+'use client';
 
-const products = [
-  { name: "Margherita Pizza", status: "Active", price: "$12.99", stock: 50, imageId: "product-1" },
-  { name: "Caesar Salad", status: "Active", price: "$8.50", stock: 120, imageId: "product-2" },
-  { name: "Tonkotsu Ramen", status: "Archived", price: "$15.00", stock: 0, imageId: "product-3" },
-];
+import Image from 'next/image';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useState } from 'react';
+
+const productSchema = z.object({
+  name: z.string().min(1, 'Product name is required'),
+  description: z.string().min(1, 'Description is required'),
+  price: z.coerce.number().positive('Price must be a positive number'),
+  imageUrl: z.string().url('Please enter a valid image URL').optional().or(z.literal('')),
+});
+
+function AddProductDialog({ vendorId }: { vendorId: string }) {
+    const firestore = useFirestore();
+    const [open, setOpen] = useState(false);
+
+    const form = useForm<z.infer<typeof productSchema>>({
+        resolver: zodResolver(productSchema),
+        defaultValues: {
+            name: '',
+            description: '',
+            price: 0,
+            imageUrl: '',
+        },
+    });
+
+    const onSubmit = (values: z.infer<typeof productSchema>) => {
+        const productsRef = collection(firestore, 'vendors', vendorId, 'products');
+        const newProductData = {
+            vendorId: vendorId,
+            name: values.name,
+            description: values.description,
+            price: values.price,
+            imageUrl: values.imageUrl || `https://picsum.photos/seed/${Math.random()}/400/300`, // Default placeholder
+            status: 'Active',
+            stock: 0,
+        };
+        addDocumentNonBlocking(productsRef, newProductData);
+        form.reset();
+        setOpen(false);
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button>
+                    <PlusCircle className="mr-2 h-4 w-4" /> Add Product
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                    <DialogTitle>Add New Product</DialogTitle>
+                    <DialogDescription>
+                        Fill in the details below to add a new product to your store.
+                    </DialogDescription>
+                </DialogHeader>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
+                        <FormField
+                            control={form.control}
+                            name="name"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Product Name</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Margherita Pizza" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="description"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Description</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Classic pizza with tomato and mozzarella" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="price"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Price</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="12.99" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="imageUrl"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Image URL (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="https://your-image.com/pizza.jpg" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <DialogFooter>
+                            <DialogClose asChild>
+                                <Button variant="ghost">Cancel</Button>
+                            </DialogClose>
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Add Product
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 export default function ProductsPage() {
-  return (
-    <div className="space-y-6">
-       <div className="flex items-center justify-between">
-         <h1 className="text-3xl font-bold font-headline">Products</h1>
-         <Button>
-            <PlusCircle className="mr-2 h-4 w-4" /> Add Product
-         </Button>
-       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Your Product Listings</CardTitle>
-          <CardDescription>View, edit, and manage your products.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="hidden w-[100px] sm:table-cell">
-                  <span className="sr-only">Image</span>
-                </TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="hidden md:table-cell">Price</TableHead>
-                <TableHead className="hidden md:table-cell">Stock</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {products.map((product) => {
-                const image = PlaceHolderImages.find(img => img.id === product.imageId);
-                return (
-                  <TableRow key={product.name}>
-                    <TableCell className="hidden sm:table-cell">
-                      {image && (
-                        <Image
-                          alt={product.name}
-                          className="aspect-square rounded-md object-cover"
-                          height="64"
-                          src={image.imageUrl}
-                          width="64"
-                          data-ai-hint={image.imageHint}
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">{product.name}</TableCell>
-                    <TableCell>
-                      <Badge variant={product.status === "Active" ? "default" : "secondary"}>
-                        {product.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">{product.price}</TableCell>
-                    <TableCell className="hidden md:table-cell">{product.stock}</TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button aria-haspopup="true" size="icon" variant="ghost">
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Toggle menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuItem>Edit</DropdownMenuItem>
-                          <DropdownMenuItem>Delete</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
-  );
+    const { user } = useUser();
+    const firestore = useFirestore();
+
+    const productsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return collection(firestore, `vendors/${user.uid}/products`);
+    }, [user, firestore]);
+
+    const { data: products, isLoading } = useCollection(productsQuery);
+
+    return (
+        <div className="space-y-6">
+            <div className="flex items-center justify-between">
+                <h1 className="text-3xl font-bold font-headline">Products</h1>
+                {user && <AddProductDialog vendorId={user.uid} />}
+            </div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Your Product Listings</CardTitle>
+                    <CardDescription>View, edit, and manage your products.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {isLoading ? (
+                        <div className="flex justify-center items-center h-40">
+                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="hidden w-[100px] sm:table-cell">
+                                        <span className="sr-only">Image</span>
+                                    </TableHead>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Price</TableHead>
+                                    <TableHead className="hidden md:table-cell">Stock</TableHead>
+                                    <TableHead>
+                                        <span className="sr-only">Actions</span>
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {products && products.length > 0 ? (
+                                    products.map((product) => (
+                                        <TableRow key={product.id}>
+                                            <TableCell className="hidden sm:table-cell">
+                                                <Image
+                                                    alt={product.name}
+                                                    className="aspect-square rounded-md object-cover"
+                                                    height="64"
+                                                    src={product.imageUrl || "https://picsum.photos/seed/placeholder/64/64"}
+                                                    width="64"
+                                                    data-ai-hint="food item"
+                                                />
+                                            </TableCell>
+                                            <TableCell className="font-medium">{product.name}</TableCell>
+                                            <TableCell>
+                                                <Badge variant={product.status === "Active" ? "default" : "secondary"}>
+                                                    {product.status}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell>${product.price.toFixed(2)}</TableCell>
+                                            <TableCell className="hidden md:table-cell">{product.stock}</TableCell>
+                                            <TableCell>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <Button aria-haspopup="true" size="icon" variant="ghost">
+                                                            <MoreHorizontal className="h-4 w-4" />
+                                                            <span className="sr-only">Toggle menu</span>
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                        <DropdownMenuItem>Edit</DropdownMenuItem>
+                                                        <DropdownMenuItem>Delete</DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="h-24 text-center">
+                                            No products found. Click "Add Product" to get started.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    )}
+                </CardContent>
+            </Card>
+        </div>
+    );
 }
+    
