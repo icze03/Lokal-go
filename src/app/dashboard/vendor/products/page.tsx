@@ -28,12 +28,15 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
   } from "@/components/ui/alert-dialog"
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { cn } from '@/lib/utils';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const productSchema = z.object({
   name: z.string().min(1, 'Product name is required'),
   description: z.string().min(1, 'Description is required'),
   price: z.coerce.number().positive('Price must be a positive number'),
-  imageUrl: z.string().url('Please enter a valid image URL').optional().or(z.literal('')),
+  imageUrl: z.string().url('Please select an image.'),
 });
 
 function DeleteProductDialog({ productId, vendorId }: { productId: string; vendorId: string }) {
@@ -71,6 +74,8 @@ function DeleteProductDialog({ productId, vendorId }: { productId: string; vendo
     );
 }
 
+const productPlaceholders = PlaceHolderImages.filter(p => p.id.startsWith('product-'));
+
 function AddProductDialog({ vendorId }: { vendorId: string }) {
     const firestore = useFirestore();
     const [open, setOpen] = useState(false);
@@ -92,9 +97,9 @@ function AddProductDialog({ vendorId }: { vendorId: string }) {
             name: values.name,
             description: values.description,
             price: values.price,
-            imageUrl: values.imageUrl || `https://picsum.photos/seed/${Math.random()}/400/300`, // Default placeholder
+            imageUrl: values.imageUrl,
             status: 'Active',
-            stock: 0,
+            stock: 0, // Default stock to 0
         };
         addDocumentNonBlocking(productsRef, newProductData);
         form.reset();
@@ -108,7 +113,7 @@ function AddProductDialog({ vendorId }: { vendorId: string }) {
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Product
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Add New Product</DialogTitle>
                     <DialogDescription>
@@ -150,20 +155,48 @@ function AddProductDialog({ vendorId }: { vendorId: string }) {
                                 <FormItem>
                                     <FormLabel>Price</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="12.99" {...field} />
+                                        <Input type="number" step="0.01" placeholder="12.99" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )}
                         />
-                         <FormField
+                        <FormField
                             control={form.control}
                             name="imageUrl"
                             render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Image URL (Optional)</FormLabel>
+                                <FormItem className="space-y-3">
+                                    <FormLabel>Product Image</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="https://your-image.com/pizza.jpg" {...field} />
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            defaultValue={field.value}
+                                            className="grid grid-cols-3 gap-4"
+                                        >
+                                            {productPlaceholders.map((image) => (
+                                                <FormItem key={image.id} className="space-y-0">
+                                                    <FormControl>
+                                                        <RadioGroupItem value={image.imageUrl} className="sr-only" />
+                                                    </FormControl>
+                                                    <label
+                                                        htmlFor={image.imageUrl}
+                                                        className={cn(
+                                                            'cursor-pointer rounded-md border-2 border-muted bg-popover hover:bg-accent hover:text-accent-foreground',
+                                                            field.value === image.imageUrl && 'border-primary'
+                                                        )}
+                                                    >
+                                                        <Image 
+                                                            src={image.imageUrl}
+                                                            alt={image.description}
+                                                            width={150}
+                                                            height={150}
+                                                            className="aspect-square w-full object-cover rounded-md"
+                                                            data-ai-hint={image.imageHint}
+                                                        />
+                                                    </label>
+                                                </FormItem>
+                                            ))}
+                                        </RadioGroup>
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -282,4 +315,5 @@ export default function ProductsPage() {
         </div>
     );
 }
+
     
