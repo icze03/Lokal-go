@@ -1,0 +1,213 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict, multi-role ownership model for the LokalGo platform.
+ * Data is segregated by user type (customers, vendors, riders), and access control is primarily based
+ * on the user's authenticated UID matching the document ID in the path. This ensures users can only
+ * access their own data.
+ *
+ * Data Structure:
+ * - /customers/{customerId} - Private data for a specific customer.
+ * - /vendors/{vendorId} - Private data for a specific vendor.
+ * - /riders/{riderId} - Private data for a specific rider.
+ * - /vendors/{vendorId}/products/{productId} - Products owned by a specific vendor.
+ * - /customers/{customerId}/orders/{orderId} - Orders owned by a specific customer.
+ * - /vendors/{vendorId}/reviews/{reviewId} - Publicly readable reviews, with writes controlled by the customer who authored the review.
+ * - /blog/{blogId} - Publicly readable content.
+ *
+ * Key Security Decisions:
+ * - Strict Ownership: All user-specific collections and subcollections are locked down to the owner defined in the path.
+ * - No User Listing: Top-level user collections like /customers or /vendors cannot be listed to protect user privacy.
+ * - Public Content: The /blog and /vendors/{vendorId}/reviews collections are publicly readable to allow for discovery.
+ * - Write Restrictions: All write operations are protected. Publicly readable collections either block client writes entirely (blog)
+ *   or restrict them to specific authors (reviews).
+ *
+ * Denormalization for Authorization:
+ * To create simpler, faster rules, this model relies on denormalized data. For example, a 'Review'
+ * document under a vendor's subcollection contains a 'customerId' field. This allows the rules to
+ * grant write permission to the specific customer who authored the review without needing costly
+ * cross-collection `get()` calls.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --------------------------------
+    // Helper Functions
+    // --------------------------------
+
+    /**
+     * Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently signed-in user's UID matches the provided userId.
+     * This is the primary function for enforcing path-based ownership.
+     * @param userId The user ID to check against, typically from the document path.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Checks if the currently signed-in user owns the specified document,
+     * which must already exist. Used for safe update and delete operations.
+     * @param userId The user ID to check against, from the document path.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates that the user creating a review is the same user referenced
+     * in the new review's 'customerId' field.
+     */
+    function isCreatingReviewAsSelf() {
+      return isSignedIn() && request.auth.uid == request.resource.data.customerId;
+    }
+
+    /**
+     * Validates that the user modifying an existing review is the same user
+     * referenced in the existing review's 'customerId' field.
+     */
+    function isExistingReviewOwner() {
+      return isSignedIn() && resource != null && request.auth.uid == resource.data.customerId;
+    }
+
+    /**
+     * Ensures an owner-related ID field (e.g., customerId) cannot be changed on update.
+     * @param fieldName The name of the immutable ID field.
+     */
+    function isIdImmutable(fieldName) {
+      return request.resource.data[fieldName] == resource.data[fieldName];
+    }
+
+    /**
+     * Customer Profile Rules
+     * @description A customer can create, read, update, and delete their own profile document.
+     *   Listing all customers is disallowed.
+     * @path /customers/{customerId}
+     * @allow (create) a new user creating their own profile document: /customers/user123 with auth.uid = 'user123'
+     * @deny (read) a user trying to read another user's profile: /customers/user456 with auth.uid = 'user123'
+     * @principle Restricts access to a user's own data tree.
+     */
+    match /customers/{customerId} {
+      allow get: if isOwner(customerId);
+      allow list: if false;
+      allow create: if isOwner(customerId) && request.resource.data.id == customerId;
+      allow update: if isExistingOwner(customerId) && isIdImmutable('id');
+      allow delete: if isExistingOwner(customerId);
+    }
+
+    /**
+     * Vendor Profile Rules
+     * @description A vendor can create, read, update, and delete their own profile document.
+     *   Listing all vendors is disallowed.
+     * @path /vendors/{vendorId}
+     * @allow (create) a new vendor creating their own profile document: /vendors/vendor123 with auth.uid = 'vendor123'
+     * @deny (read) a vendor trying to read another vendor's profile: /vendors/vendor456 with auth.uid = 'vendor123'
+     * @principle Restricts access to a user's own data tree.
+     */
+    match /vendors/{vendorId} {
+      allow get: if isOwner(vendorId);
+      allow list: if false;
+      allow create: if isOwner(vendorId) && request.resource.data.id == vendorId;
+      allow update: if isExistingOwner(vendorId) && isIdImmutable('id');
+      allow delete: if isExistingOwner(vendorId);
+    }
+
+    /**
+     * Rider Profile Rules
+     * @description A rider can create, read, update, and delete their own profile document.
+     *   Listing all riders is disallowed.
+     * @path /riders/{riderId}
+     * @allow (create) a new rider creating their own profile document: /riders/rider123 with auth.uid = 'rider123'
+     * @deny (read) a rider trying to read another rider's profile: /riders/rider456 with auth.uid = 'rider123'
+     * @principle Restricts access to a user's own data tree.
+     */
+    match /riders/{riderId} {
+      allow get: if isOwner(riderId);
+      allow list: if false;
+      allow create: if isOwner(riderId) && request.resource.data.id == riderId;
+      allow update: if isExistingOwner(riderId) && isIdImmutable('id');
+      allow delete: if isExistingOwner(riderId);
+    }
+
+    /**
+     * Vendor Product Rules
+     * @description A vendor can manage the products listed under their own profile.
+     * @path /vendors/{vendorId}/products/{productId}
+     * @allow (create) a vendor adding a product to their own profile: /vendors/vendor123/products/prod456 with auth.uid = 'vendor123'
+     * @deny (read) a user trying to list products for a vendor they don't own: /vendors/vendor456/products with auth.uid = 'vendor123'
+     * @principle Enforces document ownership and validates relational integrity between documents.
+     */
+    match /vendors/{vendorId}/products/{productId} {
+      allow get, list: if isOwner(vendorId);
+      allow create: if isOwner(vendorId) && request.resource.data.vendorId == vendorId;
+      allow update: if isExistingOwner(vendorId) && isIdImmutable('vendorId');
+      allow delete: if isExistingOwner(vendorId);
+    }
+
+    /**
+     * Customer Order Rules
+     * @description A customer can manage orders they have placed.
+     * @path /customers/{customerId}/orders/{orderId}
+     * @allow (read) a customer reading their own order: /customers/user123/orders/order456 with auth.uid = 'user123'
+     * @deny (create) a customer trying to create an order for another user: /customers/user456/orders/order789 with auth.uid = 'user123'
+     * @principle Enforces document ownership and validates relational integrity between documents.
+     */
+    match /customers/{customerId}/orders/{orderId} {
+      allow get, list: if isOwner(customerId);
+      allow create: if isOwner(customerId) && request.resource.data.customerId == customerId;
+      allow update: if isExistingOwner(customerId) && isIdImmutable('customerId');
+      allow delete: if isExistingOwner(customerId);
+
+      /**
+       * Order Item Rules
+       * @description A customer can access the items within their own orders.
+       * @path /customers/{customerId}/orders/{orderId}/orderItems/{orderItemId}
+       * @allow (read) a customer reading items in their own order: /customers/user123/orders/order456/orderItems/item789 with auth.uid = 'user123'
+       * @deny (list) another user listing items in someone else's order: /customers/user456/orders/order111/orderItems with auth.uid = 'user123'
+       * @principle Enforces document ownership inherited from the parent document path.
+       */
+      match /orderItems/{orderItemId} {
+        allow get, list: if isOwner(customerId);
+        allow create: if isOwner(customerId) && request.resource.data.orderId == orderId;
+        allow update: if isExistingOwner(customerId) && isIdImmutable('orderId');
+        allow delete: if isExistingOwner(customerId);
+      }
+    }
+
+    /**
+     * Vendor Review Rules
+     * @description Reviews are publicly readable. A customer can create a review for any vendor, but can only
+     *   update or delete their own reviews.
+     * @path /vendors/{vendorId}/reviews/{reviewId}
+     * @allow (create) a customer leaving a review: /vendors/vendor123/reviews/review456 with auth.uid = 'userABC' and data.customerId = 'userABC'
+     * @deny (update) a customer trying to modify another customer's review: /vendors/vendor123/reviews/review456 with auth.uid = 'userXYZ' where existing review has customerId = 'userABC'
+     * @principle Allows public reads but restricts writes to the original author of the content.
+     */
+    match /vendors/{vendorId}/reviews/{reviewId} {
+      allow get, list: if true;
+      allow create: if isCreatingReviewAsSelf() && request.resource.data.vendorId == vendorId;
+      allow update: if isExistingReviewOwner() && isIdImmutable('vendorId') && isIdImmutable('customerId');
+      allow delete: if isExistingReviewOwner();
+    }
+
+    /**
+     * Blog Rules
+     * @description Blog posts are public and can be read by anyone. Writes are disabled for all clients,
+     *   implying they are managed by a trusted admin backend or Cloud Function.
+     * @path /blog/{blogId}
+     * @allow (read) any user, signed in or not, reading a blog post: /blog/post123
+     * @deny (create) any client trying to create a new blog post.
+     * @principle Secures a public collection by making it read-only for clients.
+     */
+    match /blog/{blogId} {
+      allow get, list: if true;
+      // CRITICAL: Cannot implement owner-only writes. The 'Blog' entity is missing an 'authorId' or 'ownerId' field.
+      allow create, update, delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
+    }
+  }
+}
