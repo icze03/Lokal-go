@@ -1,17 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useUser } from '@/firebase';
 import { Loader2 } from 'lucide-react';
-import {
-  Sidebar,
-  SidebarProvider,
-  SidebarContent,
-  SidebarInset,
-} from '@/components/ui/sidebar';
-import { DashboardNav } from '@/components/layout/dashboard-nav';
 
+// This layout is a simple wrapper to protect dashboard routes.
+// The actual sidebar and complex layout will be in role-specific layouts.
 export default function DashboardLayout({
   children,
 }: {
@@ -19,12 +14,18 @@ export default function DashboardLayout({
 }) {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const pathname = usePathname();
 
   React.useEffect(() => {
     if (!isUserLoading && !user) {
       router.push('/login');
     }
   }, [isUserLoading, user, router]);
+
+  // The redirect page has its own loading spinner
+  if (pathname === '/dashboard/redirect') {
+    return children;
+  }
 
   if (isUserLoading || !user) {
     return (
@@ -34,18 +35,5 @@ export default function DashboardLayout({
     );
   }
 
-  return (
-    <SidebarProvider>
-      <div className="flex min-h-screen">
-        <Sidebar collapsible="icon">
-          <SidebarContent className="p-0">
-            <DashboardNav />
-          </SidebarContent>
-        </Sidebar>
-        <SidebarInset>
-          <div className="flex-1 p-4 sm:p-6 lg:p-8">{children}</div>
-        </SidebarInset>
-      </div>
-    </SidebarProvider>
-  );
+  return <>{children}</>;
 }

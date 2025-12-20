@@ -15,7 +15,8 @@ export default function AuthLayout({
 
     useEffect(() => {
       if (user) {
-        router.push('/dashboard');
+        // Redirect to a handler page that determines the user's role
+        router.push('/dashboard/redirect');
       }
     }, [user, router]);
 

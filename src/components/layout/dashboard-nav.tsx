@@ -10,6 +10,9 @@ import {
   Settings,
   UserCircle,
   LogOut,
+  LayoutDashboard,
+  Heart,
+  Bike
 } from 'lucide-react';
 import {
   SidebarMenu,
@@ -19,26 +22,46 @@ import {
 import { Logo } from './logo';
 import { useAuth, useUser } from '@/firebase';
 
-const navItems = [
-  { href: '/dashboard', label: 'Overview', icon: Home },
-  { href: '/dashboard/orders', label: 'Orders', icon: ShoppingCart },
-  { href: '/dashboard/products', label: 'Products', icon: Package },
-  { href: '/dashboard/reviews', label: 'Reviews', icon: Star },
-  { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+const vendorNavItems = [
+  { href: '/dashboard/vendor', label: 'Overview', icon: Home },
+  { href: '/dashboard/vendor/orders', label: 'Orders', icon: ShoppingCart },
+  { href: '/dashboard/vendor/products', label: 'Products', icon: Package },
+  { href: '/dashboard/vendor/reviews', label: 'Reviews', icon: Star },
 ];
 
-export function DashboardNav() {
+const customerNavItems = [
+    { href: '/dashboard/customer', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/dashboard/customer/orders', label: 'My Orders', icon: ShoppingCart },
+    { href: '/dashboard/customer/favorites', label: 'Favorites', icon: Heart },
+];
+
+const riderNavItems = [
+    { href: '/dashboard/rider', label: 'Available Orders', icon: Bike },
+    { href: '/dashboard/rider/deliveries', label: 'My Deliveries', icon: ShoppingCart },
+];
+
+const commonSettings = { href: '/dashboard/settings', label: 'Settings', icon: Settings };
+
+
+export function DashboardNav({ role }: { role: 'vendor' | 'customer' | 'rider' }) {
   const pathname = usePathname();
   const auth = useAuth();
   const { user } = useUser();
 
+  let navItems = vendorNavItems;
+  if (role === 'customer') navItems = customerNavItems;
+  if (role === 'rider') navItems = riderNavItems;
+  
+  const dashboardHome = `/dashboard/${role}`;
+
+
   return (
     <>
       <div className="p-4 flex items-center justify-between group-data-[collapsible=icon]:justify-center">
-         <Link href="/dashboard" className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
+         <Link href={dashboardHome} className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
            <Logo />
          </Link>
-         <Link href="/dashboard" className="hidden items-center gap-2 group-data-[collapsible=icon]:flex">
+         <Link href={dashboardHome} className="hidden items-center gap-2 group-data-[collapsible=icon]:flex">
            <Logo iconOnly />
          </Link>
       </div>
@@ -61,12 +84,23 @@ export function DashboardNav() {
 
       <div className="mt-auto">
         <SidebarMenu>
+            <SidebarMenuItem>
+                <Link href={commonSettings.href}>
+                    <SidebarMenuButton
+                        isActive={pathname === commonSettings.href}
+                        tooltip={commonSettings.label}
+                    >
+                        <commonSettings.icon />
+                        <span>{commonSettings.label}</span>
+                    </SidebarMenuButton>
+                </Link>
+            </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
               tooltip="Profile"
             >
               <UserCircle />
-              <span>{user?.email || 'Vendor'}</span>
+              <span>{user?.email || 'User'}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
