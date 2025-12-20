@@ -1,3 +1,4 @@
+'use client';
 import {
     Card,
     CardContent,
@@ -5,13 +6,35 @@ import {
     CardHeader,
     CardTitle,
   } from "@/components/ui/card"
-  import { DollarSign, Users, CreditCard, Activity } from "lucide-react"
+  import { DollarSign, Users, CreditCard, Activity, Loader2 } from "lucide-react"
+  import { useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+  import { doc } from "firebase/firestore";
 
   
   export default function DashboardPage() {
+    const { user } = useUser();
+    const firestore = useFirestore();
+
+    const vendorRef = useMemoFirebase(() => {
+        if (!user) return null;
+        return doc(firestore, "vendors", user.uid);
+    }, [firestore, user]);
+
+    const { data: vendor, isLoading } = useDoc(vendorRef);
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        )
+    }
+
     return (
       <div className="space-y-6">
-        <h1 className="text-3xl font-bold font-headline">Vendor Dashboard</h1>
+        <h1 className="text-3xl font-bold font-headline">
+            {vendor ? `${vendor.name}'s Dashboard` : "Vendor Dashboard"}
+        </h1>
         
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <Card>
