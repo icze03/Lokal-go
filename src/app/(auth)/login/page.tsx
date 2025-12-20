@@ -29,6 +29,7 @@ import { useAuth, useUser } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
+import { initiateEmailSignIn } from "@/firebase/non-blocking-login";
 
 
 const formSchema = z.object({
@@ -60,22 +61,17 @@ export default function LoginPage() {
   }, [user, router]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    try {
-      // We await here to catch login-specific errors and show them to the user.
-      await signInWithEmailAndPassword(auth, values.email, values.password);
-      // The useUser hook will redirect on successful auth state change.
-    } catch (error: any) {
-      console.error(error);
-      let description = "An unexpected error occurred.";
-      if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-        description = "Invalid email or password. Please try again.";
-      }
-      toast({
-        variant: "destructive",
-        title: "Login Failed",
-        description,
-      });
-    }
+    initiateEmailSignIn(auth, values.email, values.password, (error) => {
+        let description = "An unexpected error occurred.";
+        if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+          description = "Invalid email or password. Please try again.";
+        }
+        toast({
+          variant: "destructive",
+          title: "Login Failed",
+          description,
+        });
+    });
   }
 
   if (isUserLoading || user) {
