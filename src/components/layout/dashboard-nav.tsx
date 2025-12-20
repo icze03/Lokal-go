@@ -9,6 +9,7 @@ import {
   Star,
   Settings,
   UserCircle,
+  LogOut,
 } from 'lucide-react';
 import {
   SidebarMenu,
@@ -16,6 +17,7 @@ import {
   SidebarMenuButton,
 } from '@/components/ui/sidebar';
 import { Logo } from './logo';
+import { useAuth, useUser } from '@/firebase';
 
 const navItems = [
   { href: '/dashboard', label: 'Overview', icon: Home },
@@ -27,6 +29,8 @@ const navItems = [
 
 export function DashboardNav() {
   const pathname = usePathname();
+  const auth = useAuth();
+  const { user } = useUser();
 
   return (
     <>
@@ -58,15 +62,21 @@ export function DashboardNav() {
       <div className="mt-auto">
         <SidebarMenu>
           <SidebarMenuItem>
-            <Link href="/dashboard/settings">
-              <SidebarMenuButton
-                isActive={pathname === '/dashboard/profile'}
-                tooltip="Profile"
+            <SidebarMenuButton
+              tooltip="Profile"
+            >
+              <UserCircle />
+              <span>{user?.email || 'Vendor'}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+                tooltip="Log Out"
+                onClick={() => auth.signOut()}
               >
-                <UserCircle />
-                <span>Vendor Name</span>
+                <LogOut />
+                <span>Log Out</span>
               </SidebarMenuButton>
-            </Link>
           </SidebarMenuItem>
         </SidebarMenu>
       </div>

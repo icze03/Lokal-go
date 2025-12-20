@@ -1,20 +1,39 @@
+'use client';
+
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser } from '@/firebase';
+import { Loader2 } from 'lucide-react';
 import {
   Sidebar,
   SidebarProvider,
   SidebarContent,
   SidebarInset,
-  SidebarHeader,
-  SidebarFooter,
 } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/layout/dashboard-nav';
-import { Header } from '@/components/layout/header';
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
+
+  if (isUserLoading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <SidebarProvider>
       <div className="flex min-h-screen">
@@ -24,8 +43,6 @@ export default function DashboardLayout({
           </SidebarContent>
         </Sidebar>
         <SidebarInset>
-          {/* A minimal header for mobile or specific dashboard sections if needed */}
-          {/* <Header /> */}
           <div className="flex-1 p-4 sm:p-6 lg:p-8">{children}</div>
         </SidebarInset>
       </div>
