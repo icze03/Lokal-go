@@ -51,8 +51,19 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
     
+    /**
+     * Checks if the currently signed-in user is a registered rider.
+     */
     function isRider() {
       return exists(/databases/$(database)/documents/riders/$(request.auth.uid));
+    }
+    
+    /**
+     * Checks if the currently signed-in user is the vendor for the order being updated.
+     * It reads the vendorId from the existing order data.
+     */
+    function isVendorForOrder() {
+        return isSignedIn() && resource != null && request.auth.uid == resource.data.vendorId;
     }
 
     /**
@@ -213,7 +224,7 @@ service cloud.firestore {
     match /customers/{customerId}/orders/{orderId} {
       allow get, list: if isOwner(customerId) || isRider();
       allow create: if isOwner(customerId) && request.resource.data.customerId == customerId;
-      allow update: if isOwner(customerId) || isRider();
+      allow update: if isOwner(customerId) || isRider() || isVendorForOrder();
       allow delete: if isOwner(customerId);
 
       /**
