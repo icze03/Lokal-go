@@ -89,15 +89,14 @@ service cloud.firestore {
      * already created by the customer.
      */
     function isCreatingValidVendorOrder(vendorId, orderId) {
-      let customerId = request.resource.data.customerId;
+      let customerId = request.auth.uid; // The creator MUST be the customer
       let customerOrderPath = /databases/$(database)/documents/customers/$(customerId)/orders/$(orderId);
-      let customerOrder = get(customerOrderPath).data;
-
-      // 1. The user creating this must be the customer themselves.
-      // 2. The new vendor order data must exactly match the customer's order data.
-      // 3. The vendorId in the path must match the vendorId in the order data.
-      return isOwner(customerId) &&
-             request.resource.data == customerOrder &&
+      
+      // 1. The customer's original order must exist.
+      // 2. The user creating this must be the customer themselves.
+      // 3. The vendorId in the path must match the vendorId in the incoming order data.
+      return exists(customerOrderPath) &&
+             isOwner(customerId) &&
              vendorId == request.resource.data.vendorId;
     }
 

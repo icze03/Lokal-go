@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { collection, doc, serverTimestamp, writeBatch } from "firebase/firestore";
+import { collection, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { errorEmitter } from "@/firebase/error-emitter";
 
@@ -48,9 +48,8 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     
     startTransition(async () => {
         const vendorId = cart[0].vendorId;
-        const batch = writeBatch(firestore);
 
-        // 1. Create the customer's order document
+        // 1. Create the customer's order document reference
         const customerOrderRef = doc(collection(firestore, `customers/${user.uid}/orders`));
         const orderData = {
             id: customerOrderRef.id,
@@ -60,13 +59,16 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             status: 'new',
             createdAt: serverTimestamp(), // Use server timestamp for consistency
         };
-        batch.set(customerOrderRef, orderData);
 
-        // 2. Create the items in the customer's order subcollection
-        const orderItemsCollectionRef = collection(customerOrderRef, 'orderItems');
-        cart.forEach(item => {
-            const orderItemRef = doc(orderItemsCollectionRef);
-            batch.set(orderItemRef, {
+        try {
+            // 2. Write the customer's order first
+            await setDoc(customerOrderRef, orderData);
+
+            // 3. Write items to subcollection (can also be a batch, but let's do it sequentially for clarity)
+            // Note: For production, batching item writes would be more efficient.
+            for (const item of cart) {
+              const orderItemRef = doc(collection(customerOrderRef, 'orderItems'));
+              await setDoc(orderItemRef, {
                 id: orderItemRef.id,
                 orderId: customerOrderRef.id,
                 productId: item.id,
@@ -74,42 +76,41 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                 price: item.price,
                 name: item.name,
                 imageUrl: item.imageUrl,
-            });
-        });
+              });
+            }
 
-        // 3. Denormalize the order for the vendor
-        const vendorOrderRef = doc(firestore, `vendors/${vendorId}/orders/${customerOrderRef.id}`);
-        batch.set(vendorOrderRef, orderData);
-        
-        batch.commit()
-            .then(() => {
-                toast({
-                    title: "Order Placed!",
-                    description: "Your order has been successfully placed.",
-                });
-                clearCart();
-                setOpen(false);
-                router.push('/dashboard/customer/orders'); // Redirect on success
-            })
-            .catch(error => {
-                console.error("Checkout failed:", error);
-                
-                // Create a detailed error for debugging security rules
-                const permissionError = new FirestorePermissionError({
-                    path: `customers/${user.uid}/orders or vendors/${vendorId}/orders`, // Approximate path
-                    operation: 'write', // Batch write involves multiple operations
-                    requestResourceData: orderData,
-                });
-                
-                // Emit the global error so it's caught by the error overlay
-                errorEmitter.emit('permission-error', permissionError);
+            // 4. Denormalize the order for the vendor
+            const vendorOrderRef = doc(firestore, `vendors/${vendorId}/orders/${customerOrderRef.id}`);
+            await setDoc(vendorOrderRef, orderData);
 
-                toast({
-                    variant: "destructive",
-                    title: "Checkout Failed",
-                    description: "Could not place your order due to a permissions error. Check the error overlay for details.",
-                });
+            // 5. Success
+            toast({
+                title: "Order Placed!",
+                description: "Your order has been successfully placed.",
             });
+            clearCart();
+            setOpen(false);
+            router.push('/dashboard/customer/orders'); // Redirect on success
+            
+        } catch (error) {
+             console.error("Checkout failed:", error);
+                
+            // Create a detailed error for debugging security rules
+            const permissionError = new FirestorePermissionError({
+                path: `customers/${user.uid}/orders or vendors/${vendorId}/orders`, // Approximate path
+                operation: 'write', // Batch write involves multiple operations
+                requestResourceData: orderData,
+            });
+            
+            // Emit the global error so it's caught by the error overlay
+            errorEmitter.emit('permission-error', permissionError);
+
+            toast({
+                variant: "destructive",
+                title: "Checkout Failed",
+                description: "Could not place your order due to a permissions error. Check the error overlay for details.",
+            });
+        }
     });
   };
 
