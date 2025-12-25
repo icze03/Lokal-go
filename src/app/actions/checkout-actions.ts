@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, doc, writeBatch, Timestamp } from 'firebase/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 import { initializeFirebase } from '@/firebase/server';
 
 type CartItem = {
@@ -29,10 +29,10 @@ export async function createOrderAction(input: CreateOrderInput) {
 
     const { customerId, vendorId, items, total } = input;
     
-    const batch = writeBatch(firestore);
+    const batch = firestore.batch();
 
     // 1. Create the main order document for the customer
-    const customerOrderRef = doc(collection(firestore, 'customers', customerId, 'orders'));
+    const customerOrderRef = firestore.collection('customers').doc(customerId).collection('orders').doc();
     const orderData = {
         id: customerOrderRef.id,
         customerId: customerId,
@@ -44,12 +44,13 @@ export async function createOrderAction(input: CreateOrderInput) {
     batch.set(customerOrderRef, orderData);
 
     // 2. Create a denormalized copy for the vendor
-    const vendorOrderRef = doc(firestore, 'vendors', vendorId, 'orders', customerOrderRef.id);
+    const vendorOrderRef = firestore.collection('vendors').doc(vendorId).collection('orders').doc(customerOrderRef.id);
     batch.set(vendorOrderRef, orderData);
 
     // 3. Create order items in a sub-collection for the customer's order
+    const orderItemsCollection = customerOrderRef.collection('orderItems');
     items.forEach(item => {
-        const orderItemRef = doc(collection(customerOrderRef, 'orderItems'));
+        const orderItemRef = orderItemsCollection.doc();
         batch.set(orderItemRef, {
             id: orderItemRef.id,
             orderId: customerOrderRef.id,
