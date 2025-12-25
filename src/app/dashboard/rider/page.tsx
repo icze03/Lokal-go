@@ -8,11 +8,11 @@ import {
     CardFooter,
 } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
-import { useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { useFirestore, useUser } from "@/firebase";
 import { collectionGroup, doc, query, where, getDocs, getDoc, updateDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 
 type Order = {
     id: string;
@@ -33,52 +33,51 @@ export default function RiderDashboardPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [acceptingId, setAcceptingId] = useState<string | null>(null);
 
-    const availableOrdersQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(
-            collectionGroup(firestore, "orders"),
-            where("status", "==", "ready-for-pickup")
-        );
-    }, [firestore]);
+    const fetchAvailableOrders = useCallback(async () => {
+        if (!firestore) return;
+        setIsLoading(true);
+        try {
+            const availableOrdersQuery = query(
+                collectionGroup(firestore, "orders"),
+                where("status", "==", "ready-for-pickup")
+            );
+            
+            const orderSnapshot = await getDocs(availableOrdersQuery);
+            const ordersData: Order[] = [];
+            
+            for (const orderDoc of orderSnapshot.docs) {
+                const order = orderDoc.data() as Omit<Order, 'id'> & { id: string };
+                const vendorRef = doc(firestore, 'vendors', order.vendorId);
+                const vendorSnap = await getDoc(vendorRef);
+                
+                if (vendorSnap.exists()) {
+                    const vendorData = vendorSnap.data();
+                    ordersData.push({ 
+                        ...order, 
+                        id: orderDoc.id,
+                        vendorName: vendorData.name,
+                        vendorAddress: vendorData.address 
+                    });
+                }
+            }
+            setOrders(ordersData);
+        } catch (error) {
+            console.error("Error fetching available orders:", error);
+            toast({ variant: "destructive", title: "Error", description: "Could not fetch available orders."})
+        } finally {
+            setIsLoading(false);
+        }
+    }, [firestore, toast]);
 
     useEffect(() => {
-        if (!availableOrdersQuery || !firestore) {
-            setIsLoading(!firestore);
-            return;
-        };
-
-        const fetchOrdersAndVendors = async () => {
-            setIsLoading(true);
-            try {
-                const orderSnapshot = await getDocs(availableOrdersQuery);
-                const ordersData: Order[] = [];
-                
-                for (const orderDoc of orderSnapshot.docs) {
-                    const order = orderDoc.data() as Omit<Order, 'id'> & { id: string, customerId: string };
-                    const vendorRef = doc(firestore, 'vendors', order.vendorId);
-                    const vendorSnap = await getDoc(vendorRef);
-                    
-                    if (vendorSnap.exists()) {
-                        const vendorData = vendorSnap.data();
-                        ordersData.push({ 
-                            ...order, 
-                            id: orderDoc.id,
-                            vendorName: vendorData.name,
-                            vendorAddress: vendorData.address 
-                        });
-                    }
-                }
-                setOrders(ordersData);
-            } catch (error) {
-                console.error("Error fetching available orders:", error);
-                toast({ variant: "destructive", title: "Error", description: "Could not fetch available orders."})
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchOrdersAndVendors();
-    }, [availableOrdersQuery, firestore, toast]);
+        if (firestore && user) {
+            fetchAvailableOrders();
+        } else {
+            // If firestore or user are not ready, don't show a loader
+            // as the parent layout will be showing a loading state.
+            setIsLoading(false);
+        }
+    }, [firestore, user, fetchAvailableOrders]);
 
     const handleAcceptOrder = async (order: Order) => {
         if (!user || !firestore) return;
