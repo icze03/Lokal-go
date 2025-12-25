@@ -7,8 +7,9 @@ import {
     CardTitle,
   } from "@/components/ui/card"
   import { Loader2 } from "lucide-react"
-  import { useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-  import { doc } from "firebase/firestore";
+  import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+  import { collection, doc } from "firebase/firestore";
+  import { Button } from "@/components/ui/button";
 
   export default function CustomerDashboardPage() {
     const { user } = useUser();
@@ -19,7 +20,15 @@ import {
         return doc(firestore, "customers", user.uid);
     }, [firestore, user]);
 
-    const { data: customer, isLoading } = useDoc(customerRef);
+    const vendorsQuery = useMemoFirebase(() => {
+        if(!firestore) return null;
+        return collection(firestore, "vendors");
+    }, [firestore]);
+
+    const { data: customer, isLoading: isCustomerLoading } = useDoc(customerRef);
+    const { data: vendors, isLoading: isVendorsLoading } = useCollection(vendorsQuery);
+
+    const isLoading = isCustomerLoading || isVendorsLoading;
 
     if (isLoading) {
         return (
@@ -40,7 +49,24 @@ import {
                 <CardDescription>Browse local vendors and find your next meal.</CardDescription>
             </CardHeader>
             <CardContent>
-                <p>Vendor listing will be here.</p>
+                {vendors && vendors.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {vendors.map((vendor) => (
+                            <Card key={vendor.id} className="flex flex-col">
+                                <CardHeader>
+                                    <CardTitle>{vendor.name}</CardTitle>
+                                    <CardDescription>{vendor.description || 'No description available.'}</CardDescription>
+                                </CardHeader>
+                                <CardContent className="flex-grow" />
+                                <div className="p-6 pt-0">
+                                    <Button className="w-full">View Menu</Button>
+                                </div>
+                            </Card>
+                        ))}
+                    </div>
+                ) : (
+                    <p>No vendors are available at the moment. Please check back later.</p>
+                )}
             </CardContent>
         </Card>
       </div>

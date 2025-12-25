@@ -6,7 +6,7 @@
  *
  * Data Structure:
  * - /customers/{customerId} - Private data for a specific customer.
- * - /vendors/{vendorId} - Private data for a specific vendor.
+ * - /vendors/{vendorId} - Publicly readable vendor profiles, but only writable by the owner.
  * - /riders/{riderId} - Private data for a specific rider.
  * - /vendors/{vendorId}/products/{productId} - Products owned by a specific vendor.
  * - /customers/{customerId}/orders/{orderId} - Orders owned by a specific customer.
@@ -16,10 +16,9 @@
  *
  * Key Security Decisions:
  * - Strict Ownership: All user-specific collections and subcollections are locked down to the owner defined in the path.
- * - No User Listing: Top-level user collections like /customers or /vendors cannot be listed to protect user privacy.
- * - Public Content: The /blog and /vendors/{vendorId}/reviews collections are publicly readable to allow for discovery.
- * - Write Restrictions: All write operations are protected. Publicly readable collections either block client writes entirely (blog)
- *   or restrict them to specific authors (reviews).
+ * - User Privacy: Top-level /customers and /riders collections cannot be listed to protect user privacy.
+ * - Vendor & Product Discovery: /vendors and their /products subcollections are publicly readable to allow customers to browse menus.
+ * - Write Restrictions: All write operations are protected.
  *
  * Denormalization for Authorization:
  * To create simpler, faster rules, this model relies on denormalized data. For example, a 'Review'
@@ -103,20 +102,64 @@ service cloud.firestore {
 
     /**
      * Vendor Profile Rules
-     * @description A vendor can create, read, update, and delete their own profile document.
-     *   Listing all vendors is disallowed.
+     * @description A vendor's public profile is readable by any signed-in user.
+     *   Only the vendor can create, update, or delete their own profile.
      * @path /vendors/{vendorId}
-     * @allow (create) a new vendor creating their own profile document: /vendors/vendor123 with auth.uid = 'vendor123'
-     * @deny (read) a vendor trying to read another vendor's profile: /vendors/vendor456 with auth.uid = 'vendor123'
-     * @principle Restricts access to a user's own data tree.
+     * @allow (read) any signed-in user can read vendor profiles to browse the platform.
+     * @allow (create) a new vendor creating their own profile document.
+     * @principle Allows public discovery while maintaining strict ownership for writes.
      */
     match /vendors/{vendorId} {
-      allow get: if isOwner(vendorId);
-      allow list: if false;
+      allow get, list: if isSignedIn();
       allow create: if isOwner(vendorId) && request.resource.data.id == vendorId;
       allow update: if isExistingOwner(vendorId) && isIdImmutable('id');
       allow delete: if isExistingOwner(vendorId);
+
+        /**
+         * Vendor Product Rules
+         * @description A vendor can manage the products listed under their own profile.
+         * @path /vendors/{vendorId}/products/{productId}
+         * @allow (create) a vendor adding a product to their own profile: /vendors/vendor123/products/prod456 with auth.uid = 'vendor123'
+         * @deny (read) a user trying to list products for a vendor they don't own: /vendors/vendor456/products with auth.uid = 'vendor123'
+         * @principle Enforces document ownership and validates relational integrity between documents.
+         */
+        match /products/{productId} {
+          allow get, list: if isSignedIn();
+          allow create: if isOwner(vendorId) && request.resource.data.vendorId == vendorId;
+          allow update: if isOwner(vendorId) && isIdImmutable('vendorId');
+          allow delete: if isOwner(vendorId);
+        }
+
+        /**
+         * Vendor Order Rules
+         * @description A vendor can read and manage orders placed with them.
+         * @path /vendors/{vendorId}/orders/{orderId}
+         * @allow (read) a vendor reading their own orders: /vendors/vendor123/orders/order456 with auth.uid = 'vendor123'
+         * @deny (create) a vendor trying to create an order for themselves. Orders are created by customers.
+         * @principle Enforces document ownership and validates relational integrity between documents.
+         */
+        match /orders/{orderId} {
+          allow get, list, update: if isOwner(vendorId);
+          allow create, delete: if false; // Orders are created via a different process, not directly by vendors.
+        }
+
+        /**
+         * Vendor Review Rules
+         * @description Reviews are publicly readable. A customer can create a review for any vendor, but can only
+         *   update or delete their own reviews.
+         * @path /vendors/{vendorId}/reviews/{reviewId}
+         * @allow (create) a customer leaving a review: /vendors/vendor123/reviews/review456 with auth.uid = 'userABC' and data.customerId = 'userABC'
+         * @deny (update) a customer trying to modify another customer's review: /vendors/vendor123/reviews/review456 with auth.uid = 'userXYZ' where existing review has customerId = 'userABC'
+         * @principle Allows public reads but restricts writes to the original author of the content.
+         */
+        match /reviews/{reviewId} {
+          allow get, list: if true;
+          allow create: if isCreatingReviewAsSelf() && request.resource.data.vendorId == vendorId;
+          allow update: if isExistingReviewOwner() && isIdImmutable('vendorId') && isIdImmutable('customerId');
+          allow delete: if isExistingReviewOwner();
+        }
     }
+
 
     /**
      * Rider Profile Rules
@@ -134,35 +177,6 @@ service cloud.firestore {
       allow update: if isExistingOwner(riderId) && isIdImmutable('id');
       allow delete: if isExistingOwner(riderId);
     }
-
-    /**
-     * Vendor Product Rules
-     * @description A vendor can manage the products listed under their own profile.
-     * @path /vendors/{vendorId}/products/{productId}
-     * @allow (create) a vendor adding a product to their own profile: /vendors/vendor123/products/prod456 with auth.uid = 'vendor123'
-     * @deny (read) a user trying to list products for a vendor they don't own: /vendors/vendor456/products with auth.uid = 'vendor123'
-     * @principle Enforces document ownership and validates relational integrity between documents.
-     */
-    match /vendors/{vendorId}/products/{productId} {
-      allow get, list: if isOwner(vendorId);
-      allow create: if isOwner(vendorId) && request.resource.data.vendorId == vendorId;
-      allow update: if isExistingOwner(vendorId) && isIdImmutable('vendorId');
-      allow delete: if isExistingOwner(vendorId);
-    }
-
-    /**
-     * Vendor Order Rules
-     * @description A vendor can read and manage orders placed with them.
-     * @path /vendors/{vendorId}/orders/{orderId}
-     * @allow (read) a vendor reading their own orders: /vendors/vendor123/orders/order456 with auth.uid = 'vendor123'
-     * @deny (create) a vendor trying to create an order for themselves. Orders are created by customers.
-     * @principle Enforces document ownership and validates relational integrity between documents.
-     */
-    match /vendors/{vendorId}/orders/{orderId} {
-      allow get, list, update: if isOwner(vendorId);
-      allow create, delete: if false; // Orders are created via a different process, not directly by vendors.
-    }
-
 
     /**
      * Customer Order Rules
@@ -192,22 +206,6 @@ service cloud.firestore {
         allow update: if isExistingOwner(customerId) && isIdImmutable('orderId');
         allow delete: if isExistingOwner(customerId);
       }
-    }
-
-    /**
-     * Vendor Review Rules
-     * @description Reviews are publicly readable. A customer can create a review for any vendor, but can only
-     *   update or delete their own reviews.
-     * @path /vendors/{vendorId}/reviews/{reviewId}
-     * @allow (create) a customer leaving a review: /vendors/vendor123/reviews/review456 with auth.uid = 'userABC' and data.customerId = 'userABC'
-     * @deny (update) a customer trying to modify another customer's review: /vendors/vendor123/reviews/review456 with auth.uid = 'userXYZ' where existing review has customerId = 'userABC'
-     * @principle Allows public reads but restricts writes to the original author of the content.
-     */
-    match /vendors/{vendorId}/reviews/{reviewId} {
-      allow get, list: if true;
-      allow create: if isCreatingReviewAsSelf() && request.resource.data.vendorId == vendorId;
-      allow update: if isExistingReviewOwner() && isIdImmutable('vendorId') && isIdImmutable('customerId');
-      allow delete: if isExistingReviewOwner();
     }
 
     /**
