@@ -50,8 +50,8 @@ export default function CustomerOrdersPage() {
                 <TableRow>
                   <TableHead>Order ID</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
                   <TableHead>
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -63,10 +63,10 @@ export default function CustomerOrdersPage() {
                     <TableRow key={order.id}>
                       <TableCell className="font-medium">#{order.id.substring(0, 7)}</TableCell>
                       <TableCell>{new Date(order.createdAt.seconds * 1000).toLocaleDateString()}</TableCell>
-                      <TableCell className="text-right">${order.total.toFixed(2)}</TableCell>
                       <TableCell>
                         <StatusBadge status={order.status} />
                       </TableCell>
+                      <TableCell className="text-right">${order.total.toFixed(2)}</TableCell>
                       <TableCell className="text-right">
                         <Button asChild variant="outline" size="sm">
                           <Link href={`/dashboard/customer/orders/${order.id}`}>
