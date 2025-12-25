@@ -50,6 +50,10 @@ service cloud.firestore {
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
+    
+    function isRider() {
+      return exists(/databases/$(database)/documents/riders/$(request.auth.uid));
+    }
 
     /**
      * Checks if the currently signed-in user owns the specified document,
@@ -157,8 +161,9 @@ service cloud.firestore {
          * @principle Enforces ownership for reads/updates, and allows verified cross-user writes for creates.
          */
         match /orders/{orderId} {
-          allow get, list, update: if isOwner(vendorId);
+          allow get, list: if isOwner(vendorId) || isRider();
           allow create: if isCreatingValidVendorOrder(vendorId, orderId);
+          allow update: if isOwner(vendorId) || isRider();
           allow delete: if false; // Orders are not directly deletable.
         }
 
@@ -206,9 +211,9 @@ service cloud.firestore {
      * @principle Enforces document ownership and validates relational integrity between documents.
      */
     match /customers/{customerId}/orders/{orderId} {
-      allow get, list: if isOwner(customerId);
+      allow get, list: if isOwner(customerId) || isRider();
       allow create: if isOwner(customerId) && request.resource.data.customerId == customerId;
-      allow update: if isOwner(customerId) && isIdImmutable('customerId');
+      allow update: if isOwner(customerId) || isRider();
       allow delete: if isOwner(customerId);
 
       /**

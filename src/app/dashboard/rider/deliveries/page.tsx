@@ -1,18 +1,120 @@
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+'use client';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+    CardFooter,
+} from "@/components/ui/card"
+import { Loader2 } from "lucide-react"
+import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { collectionGroup, query, where } from "firebase/firestore";
+import { Button } from "@/components/ui/button";
+import { doc, updateDoc } from "firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
+
+type Delivery = {
+    id: string;
+    vendorId: string;
+    customerId: string;
+    total: number;
+    status: string;
+};
 
 export default function RiderDeliveriesPage() {
-  return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold font-headline">My Deliveries</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Your Delivery History</CardTitle>
-          <CardDescription>View your active and completed deliveries.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p>Your delivery history will be displayed here.</p>
-        </CardContent>
-      </Card>
-    </div>
-  );
+    const { user } = useUser();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+    const deliveriesQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(
+            collectionGroup(firestore, "orders"),
+            where("riderId", "==", user.uid),
+            where("status", "==", "out-for-delivery")
+        );
+    }, [user, firestore]);
+
+    const { data: deliveries, isLoading } = useCollection<Delivery>(deliveriesQuery);
+
+    const handleMarkAsDelivered = async (delivery: Delivery) => {
+        if (!firestore || !user) return;
+        setUpdatingId(delivery.id);
+
+        try {
+            // Update vendor's order copy
+            const vendorOrderRef = doc(firestore, 'vendors', delivery.vendorId, 'orders', delivery.id);
+            await updateDoc(vendorOrderRef, { status: 'completed' });
+
+            // Update customer's order copy
+            const customerOrderRef = doc(firestore, 'customers', delivery.customerId, 'orders', delivery.id);
+            await updateDoc(customerOrderRef, { status: 'completed' });
+
+            toast({
+                title: "Delivery Complete!",
+                description: `Order #${delivery.id.substring(0, 7)} marked as delivered.`,
+            });
+        } catch (error) {
+            console.error("Error updating order status:", error);
+            toast({
+                variant: "destructive",
+                title: "Update Failed",
+                description: "Could not update the order status. Please try again."
+            });
+        } finally {
+            setUpdatingId(null);
+        }
+    };
+
+    return (
+        <div className="space-y-6">
+            <h1 className="text-3xl font-bold font-headline">My Active Deliveries</h1>
+            
+            {isLoading && (
+                <div className="flex items-center justify-center h-40">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+            )}
+
+            {!isLoading && (!deliveries || deliveries.length === 0) && (
+                <Card>
+                    <CardContent className="p-8 text-center">
+                        <p className="text-muted-foreground">You have no active deliveries. Accept an order to get started!</p>
+                    </CardContent>
+                </Card>
+            )}
+
+            {!isLoading && deliveries && deliveries.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {deliveries.map(delivery => (
+                        <Card key={delivery.id}>
+                            <CardHeader>
+                                <CardTitle>Order #{delivery.id.substring(0,7)}</CardTitle>
+                                <CardDescription>
+                                    Total: <span className="font-bold">${delivery.total.toFixed(2)}</span>
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <p className="text-sm">Status: <span className="font-medium capitalize text-primary">{delivery.status.replace('-', ' ')}</span></p>
+                                <p className="text-sm text-muted-foreground">Customer ID: ...{delivery.customerId.slice(-5)}</p>
+                            </CardContent>
+                            <CardFooter>
+                                <Button 
+                                    className="w-full" 
+                                    onClick={() => handleMarkAsDelivered(delivery)}
+                                    disabled={updatingId === delivery.id}
+                                >
+                                    {updatingId === delivery.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Mark as Delivered
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
 }
