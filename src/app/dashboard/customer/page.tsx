@@ -10,6 +10,8 @@ import {
   import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
   import { collection, doc } from "firebase/firestore";
   import { Button } from "@/components/ui/button";
+  import Link from "next/link";
+  import Image from "next/image";
 
   export default function CustomerDashboardPage() {
     const { user } = useUser();
@@ -59,7 +61,9 @@ import {
                                 </CardHeader>
                                 <CardContent className="flex-grow" />
                                 <div className="p-6 pt-0">
-                                    <Button className="w-full">View Menu</Button>
+                                    <Button className="w-full" asChild>
+                                        <Link href={`/dashboard/customer/vendors/${vendor.id}`}>View Menu</Link>
+                                    </Button>
                                 </div>
                             </Card>
                         ))}
