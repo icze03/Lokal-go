@@ -6,9 +6,11 @@ import { Loader2, ShoppingCart } from "lucide-react";
 import Image from "next/image";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useParams } from "next/navigation";
 
-export default function VendorMenuPage({ params }: { params: { vendorId: string } }) {
-    const { vendorId } = params;
+export default function VendorMenuPage() {
+    const params = useParams();
+    const vendorId = params.vendorId as string;
     const firestore = useFirestore();
 
     const vendorRef = useMemoFirebase(() => {
