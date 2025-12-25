@@ -1,7 +1,7 @@
 
 'use server';
 
-import { collection, doc, writeBatch, Timestamp, getFirestore } from 'firebase/firestore/lite';
+import { collection, doc, writeBatch, Timestamp } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase/server';
 
 type CartItem = {
@@ -29,7 +29,6 @@ export async function createOrderAction(input: CreateOrderInput) {
 
     const { customerId, vendorId, items, total } = input;
     
-    // Use a batch to ensure all writes succeed or fail together
     const batch = writeBatch(firestore);
 
     // 1. Create the main order document for the customer
@@ -50,15 +49,15 @@ export async function createOrderAction(input: CreateOrderInput) {
 
     // 3. Create order items in a sub-collection for the customer's order
     items.forEach(item => {
-        const orderItemRef = doc(collection(firestore, 'customers', customerId, 'orders', customerOrderRef.id, 'orderItems'));
+        const orderItemRef = doc(collection(customerOrderRef, 'orderItems'));
         batch.set(orderItemRef, {
             id: orderItemRef.id,
             orderId: customerOrderRef.id,
             productId: item.id,
             quantity: item.quantity,
             price: item.price,
-            name: item.name, // Denormalize for easier display
-            imageUrl: item.imageUrl, // Denormalize for easier display
+            name: item.name, 
+            imageUrl: item.imageUrl,
         });
     });
 
@@ -67,7 +66,7 @@ export async function createOrderAction(input: CreateOrderInput) {
         return { success: true, data: { orderId: customerOrderRef.id } };
     } catch (error) {
         console.error('Error creating order:', error);
-        return { success: false, error: 'Could not place your order. Please try again.' };
+        // It's very likely a permissions error if it fails here.
+        return { success: false, error: 'Could not place your order. Please check server logs for permission issues.' };
     }
 }
-
