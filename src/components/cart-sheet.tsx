@@ -7,15 +7,19 @@ import { useCart } from "@/context/cart-context";
 import Image from "next/image";
 import { ScrollArea } from "./ui/scroll-area";
 import { Separator } from "./ui/separator";
-import { useUser } from "@/firebase";
+import { useFirestore, useUser } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useTransition } from "react";
-import { createOrderAction } from "@/app/actions/checkout-actions";
 import { Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { collection, doc, serverTimestamp, writeBatch } from "firebase/firestore";
+import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 export function CartSheet({ children }: { children: React.ReactNode }) {
   const { cart, removeItem, updateItemQuantity, clearCart } = useCart();
   const { user } = useUser();
+  const firestore = useFirestore();
+  const router = useRouter();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -23,7 +27,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
   const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
   const handleCheckout = async () => {
-    if (!user) {
+    if (!user || !firestore) {
         toast({
             variant: "destructive",
             title: "Not logged in",
@@ -42,25 +46,56 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     }
     
     startTransition(async () => {
-        const result = await createOrderAction({
-            customerId: user.uid,
-            vendorId: cart[0].vendorId,
-            items: cart,
-            total: subtotal,
-        });
+        try {
+            const vendorId = cart[0].vendorId;
+            const batch = writeBatch(firestore);
 
-        if (result.success) {
+            // 1. Create the customer's order document
+            const customerOrderRef = doc(collection(firestore, `customers/${user.uid}/orders`));
+            const orderData = {
+                id: customerOrderRef.id,
+                customerId: user.uid,
+                vendorId: vendorId,
+                total: subtotal,
+                status: 'new',
+                createdAt: serverTimestamp(), // Use server timestamp for consistency
+            };
+            batch.set(customerOrderRef, orderData);
+
+            // 2. Create the items in the customer's order subcollection
+            const orderItemsCollectionRef = collection(customerOrderRef, 'orderItems');
+            cart.forEach(item => {
+                const orderItemRef = doc(orderItemsCollectionRef);
+                batch.set(orderItemRef, {
+                    id: orderItemRef.id,
+                    orderId: customerOrderRef.id,
+                    productId: item.id,
+                    quantity: item.quantity,
+                    price: item.price,
+                    name: item.name,
+                    imageUrl: item.imageUrl,
+                });
+            });
+
+            // 3. Denormalize the order for the vendor
+            const vendorOrderRef = doc(firestore, `vendors/${vendorId}/orders/${customerOrderRef.id}`);
+            batch.set(vendorOrderRef, orderData);
+            
+            await batch.commit();
+
             toast({
                 title: "Order Placed!",
                 description: "Your order has been successfully placed.",
             });
             clearCart();
             setOpen(false);
-        } else {
+            router.push('/dashboard/customer/orders'); // Redirect on success
+        } catch (error: any) {
+            console.error("Checkout failed:", error);
             toast({
                 variant: "destructive",
                 title: "Checkout Failed",
-                description: result.error || "An unexpected error occurred.",
+                description: error.message || "Could not place your order due to a permissions error.",
             });
         }
     });

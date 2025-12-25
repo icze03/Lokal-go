@@ -1,8 +1,16 @@
 
 'use server';
 
-import { Timestamp } from 'firebase-admin/firestore';
+import {
+    addDoc,
+    collection,
+    doc,
+    setDoc,
+    Timestamp,
+    writeBatch,
+  } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase/server';
+import { initializeFirebase as initializeFirebaseClient } from '@/firebase';
 
 type CartItem = {
     id: string;
@@ -22,7 +30,7 @@ type CreateOrderInput = {
 };
 
 export async function createOrderAction(input: CreateOrderInput) {
-    const { firestore } = initializeFirebase();
+    const { firestore } = initializeFirebase(); // Admin SDK
     if (!firestore) {
         return { success: false, error: 'Database connection failed.' };
     }

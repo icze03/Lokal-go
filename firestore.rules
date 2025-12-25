@@ -1,3 +1,4 @@
+
 /**
  * Core Philosophy: This ruleset enforces a strict, multi-role ownership model for the LokalGo platform.
  * Data is segregated by user type (customers, vendors, riders), and access control is primarily based
@@ -82,6 +83,24 @@ service cloud.firestore {
     function isIdImmutable(fieldName) {
       return request.resource.data[fieldName] == resource.data[fieldName];
     }
+    
+    /**
+     * Verifies that the order being created for a vendor is a valid copy of the one
+     * already created by the customer.
+     */
+    function isCreatingValidVendorOrder(vendorId, orderId) {
+      let customerId = request.resource.data.customerId;
+      let customerOrderPath = /databases/$(database)/documents/customers/$(customerId)/orders/$(orderId);
+      let customerOrder = get(customerOrderPath).data;
+
+      // 1. The user creating this must be the customer themselves.
+      // 2. The new vendor order data must exactly match the customer's order data.
+      // 3. The vendorId in the path must match the vendorId in the order data.
+      return isOwner(customerId) &&
+             request.resource.data == customerOrder &&
+             vendorId == request.resource.data.vendorId;
+    }
+
 
     /**
      * Customer Profile Rules
@@ -132,15 +151,16 @@ service cloud.firestore {
 
         /**
          * Vendor Order Rules
-         * @description A vendor can read and manage orders placed with them.
+         * @description A vendor can read and manage orders placed with them. A customer can create a denormalized copy.
          * @path /vendors/{vendorId}/orders/{orderId}
-         * @allow (read) a vendor reading their own orders: /vendors/vendor123/orders/order456 with auth.uid = 'vendor123'
-         * @deny (create) a vendor trying to create an order for themselves. Orders are created by customers.
-         * @principle Enforces document ownership and validates relational integrity between documents.
+         * @allow (get, list, update) a vendor reading or updating their own orders.
+         * @allow (create) a customer creating a denormalized copy of their own order.
+         * @principle Enforces ownership for reads/updates, and allows verified cross-user writes for creates.
          */
         match /orders/{orderId} {
           allow get, list, update: if isOwner(vendorId);
-          allow create, delete: if false; // Orders are created via a different process, not directly by vendors.
+          allow create: if isCreatingValidVendorOrder(vendorId, orderId);
+          allow delete: if false; // Orders are not directly deletable.
         }
 
         /**
@@ -189,8 +209,8 @@ service cloud.firestore {
     match /customers/{customerId}/orders/{orderId} {
       allow get, list: if isOwner(customerId);
       allow create: if isOwner(customerId) && request.resource.data.customerId == customerId;
-      allow update: if isExistingOwner(customerId) && isIdImmutable('customerId');
-      allow delete: if isExistingOwner(customerId);
+      allow update: if isOwner(customerId) && isIdImmutable('customerId');
+      allow delete: if isOwner(customerId);
 
       /**
        * Order Item Rules
@@ -201,10 +221,7 @@ service cloud.firestore {
        * @principle Enforces document ownership inherited from the parent document path.
        */
       match /orderItems/{orderItemId} {
-        allow get, list: if isOwner(customerId);
-        allow create: if isOwner(customerId) && request.resource.data.orderId == orderId;
-        allow update: if isExistingOwner(customerId) && isIdImmutable('orderId');
-        allow delete: if isExistingOwner(customerId);
+        allow get, list, create, update, delete: if isOwner(customerId);
       }
     }
 
