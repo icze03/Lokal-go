@@ -12,12 +12,12 @@ export default function VendorMenuPage({ params }: { params: { vendorId: string 
     const firestore = useFirestore();
 
     const vendorRef = useMemoFirebase(() => {
-        if (!firestore) return null;
+        if (!firestore || !vendorId) return null;
         return doc(firestore, 'vendors', vendorId);
     }, [firestore, vendorId]);
 
     const productsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
+        if (!firestore || !vendorId) return null;
         return collection(firestore, `vendors/${vendorId}/products`);
     }, [firestore, vendorId]);
 
@@ -47,15 +47,17 @@ export default function VendorMenuPage({ params }: { params: { vendorId: string 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                     {products.map((product) => (
                         <Card key={product.id} className="flex flex-col">
-                            <div className="relative w-full aspect-square">
-                                <Image
-                                    src={product.imageUrl}
-                                    alt={product.name}
-                                    fill
-                                    className="object-cover rounded-t-lg"
-                                    data-ai-hint="food item"
-                                />
-                            </div>
+                            {product.imageUrl && (
+                                <div className="relative w-full aspect-square">
+                                    <Image
+                                        src={product.imageUrl}
+                                        alt={product.name}
+                                        fill
+                                        className="object-cover rounded-t-lg"
+                                        data-ai-hint="food item"
+                                    />
+                                </div>
+                            )}
                             <CardHeader>
                                 <CardTitle>{product.name}</CardTitle>
                                 <CardDescription>{product.description}</CardDescription>
