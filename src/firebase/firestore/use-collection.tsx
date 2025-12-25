@@ -84,22 +84,18 @@ export function useCollection<T = any>(
       },
       (error: FirestoreError) => {
         let path = '[unknown]';
-        if (memoizedTargetRefOrQuery.type === 'collection') {
-            path = (memoizedTargetRefOrQuery as CollectionReference).path;
-        } else if (memoizedTargetRefOrQuery.type === 'query') {
-            // For queries, the path on the query object itself is often the collection path.
-            // This is a simplification and might need adjustment for very complex queries.
-            path = (memoizedTargetRefOrQuery as Query)._query.path.toString();
+        if ('path' in memoizedTargetRefOrQuery) {
+            path = memoizedTargetRefOrQuery.path;
         }
 
         const contextualError = new FirestorePermissionError({
           operation: 'list',
           path,
-        })
+        });
 
-        setError(contextualError)
-        setData(null)
-        setIsLoading(false)
+        setError(contextualError);
+        setData(null);
+        setIsLoading(false);
 
         errorEmitter.emit('permission-error', contextualError);
       }
