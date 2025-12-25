@@ -7,11 +7,15 @@ import Image from "next/image";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useParams } from "next/navigation";
+import { useCart } from "@/context/cart-context";
+import { useToast } from "@/hooks/use-toast";
 
 export default function VendorMenuPage() {
     const params = useParams();
     const vendorId = params.vendorId as string;
     const firestore = useFirestore();
+    const { addItem, cart } = useCart();
+    const { toast } = useToast();
 
     const vendorRef = useMemoFirebase(() => {
         if (!firestore || !vendorId) return null;
@@ -25,6 +29,23 @@ export default function VendorMenuPage() {
 
     const { data: vendor, isLoading: isVendorLoading } = useDoc(vendorRef);
     const { data: products, isLoading: areProductsLoading } = useCollection(productsQuery);
+
+    const handleAddToCart = (product: any) => {
+        // Prevent adding items from different vendors
+        if (cart.length > 0 && cart[0].vendorId !== product.vendorId) {
+            toast({
+                variant: "destructive",
+                title: "Cannot mix vendors",
+                description: "You can only order from one vendor at a time. Please clear your cart first.",
+            });
+            return;
+        }
+        addItem({ ...product, quantity: 1 });
+        toast({
+            title: "Added to cart",
+            description: `"${product.name}" has been added to your cart.`,
+        });
+    }
 
     const isLoading = isVendorLoading || areProductsLoading;
 
@@ -68,7 +89,7 @@ export default function VendorMenuPage() {
                                 <p className="text-lg font-semibold">${product.price.toFixed(2)}</p>
                             </CardContent>
                             <CardFooter>
-                                <Button className="w-full">
+                                <Button className="w-full" onClick={() => handleAddToCart(product)}>
                                     <ShoppingCart className="mr-2 h-4 w-4" />
                                     Add to Cart
                                 </Button>

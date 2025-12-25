@@ -18,9 +18,12 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarMenuBadge,
 } from '@/components/ui/sidebar';
 import { Logo } from './logo';
 import { useAuth, useUser } from '@/firebase';
+import { CartSheet } from '../cart-sheet';
+import { useCart } from '@/context/cart-context';
 
 const vendorNavItems = [
   { href: '/dashboard/vendor', label: 'Overview', icon: Home },
@@ -47,6 +50,7 @@ export function DashboardNav({ role }: { role: 'vendor' | 'customer' | 'rider' }
   const pathname = usePathname();
   const auth = useAuth();
   const { user } = useUser();
+  const { cart } = useCart();
 
   let navItems = vendorNavItems;
   if (role === 'customer') navItems = customerNavItems;
@@ -80,6 +84,17 @@ export function DashboardNav({ role }: { role: 'vendor' | 'customer' | 'rider' }
             </Link>
           </SidebarMenuItem>
         ))}
+         {role === 'customer' && (
+            <SidebarMenuItem>
+                <CartSheet>
+                    <SidebarMenuButton tooltip="View Cart">
+                        <ShoppingCart />
+                        <span>View Cart</span>
+                        {cart.length > 0 && <SidebarMenuBadge>{cart.length}</SidebarMenuBadge>}
+                    </SidebarMenuButton>
+                </CartSheet>
+            </SidebarMenuItem>
+        )}
       </SidebarMenu>
 
       <div className="mt-auto">
