@@ -35,10 +35,6 @@ export function Hero() {
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Link>
             </Button>
-            <Button size="lg" variant="outline" className="bg-transparent text-white hover:bg-white hover:text-black border-white">
-              <PlayCircle className="mr-2 h-5 w-5" />
-              Watch Demo
-            </Button>
           </div>
         </div>
       </div>
