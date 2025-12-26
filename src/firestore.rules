@@ -124,14 +124,6 @@ service cloud.firestore {
     }
     
     /**
-     * Checks if a rider is making a valid query for available orders.
-     */
-    function isQueryingAvailableOrders() {
-      // Allow if the user is a rider and the query is for 'ready-for-pickup' orders.
-      return isRider() && request.query.get("status") == "ready-for-pickup";
-    }
-
-    /**
       * Checks if the user is the rider assigned to the order.
       */
     function isOrderRider() {
@@ -197,7 +189,8 @@ service cloud.firestore {
         match /orders/{orderId} {
             allow get: if isOwner(vendorId) || isRider();
             // This is the collection group query rule.
-            allow list: if isOwner(vendorId) || isQueryingAvailableOrders() || (isRider() && request.query.get("riderId") == request.auth.uid);
+            allow list: if (isOwner(vendorId)) ||
+                         (isRider() && request.query.keys().hasAny(['riderId', 'status']));
             allow create: if isCreatingValidVendorOrder(vendorId);
             allow update: if isOwner(vendorId) || isRider();
             allow delete: if false; // Orders are not directly deletable.
@@ -281,5 +274,4 @@ service cloud.firestore {
     }
   }
 }
-
     
