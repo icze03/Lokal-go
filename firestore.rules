@@ -106,8 +106,9 @@ service cloud.firestore {
     // =========================
     
     match /availableOrders/{orderId} {
-        allow read: if isRider();
-        allow write: if isSignedIn(); // Allow vendors to create, riders to delete (via transaction)
+        allow get, list: if isRider();
+        allow create: if isSignedIn(); // Allow vendors to create
+        allow update, delete: if isRider(); // Allow riders to accept/delete
     }
 
     match /riderDeliveries/{riderId}/{path=**} {
