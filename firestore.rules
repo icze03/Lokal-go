@@ -111,7 +111,7 @@ service cloud.firestore {
         allow update, delete: if isRider(); // Allow riders to accept/delete
     }
 
-    match /riderDeliveries/{riderId}/{path=**} {
+    match /riderDeliveries/{riderId}/orders/{orderId} {
         allow read, write: if isOwner(riderId);
     }
 
