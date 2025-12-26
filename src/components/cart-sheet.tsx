@@ -173,16 +173,20 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             </ScrollArea>
 
             <SheetFooter className="mt-auto flex flex-col gap-4">
-                <Separator />
-                <div className="flex justify-between items-center font-semibold">
-                    <span>Subtotal</span>
-                    <span>${subtotal.toFixed(2)}</span>
-                </div>
+              <div className="flex flex-col gap-2">
+                  <Separator />
+                  <div className="flex justify-between items-center font-semibold">
+                      <span>Subtotal</span>
+                      <span>${subtotal.toFixed(2)}</span>
+                  </div>
+              </div>
+              <div className="flex flex-col gap-2">
                 <Button className="w-full" onClick={handleCheckout} disabled={isPending}>
                     {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Proceed to Checkout
                 </Button>
                 <Button variant="outline" className="w-full" onClick={clearCart}>Clear Cart</Button>
+              </div>
             </SheetFooter>
           </>
         )}
