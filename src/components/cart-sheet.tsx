@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { collection, doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { collection, doc, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { errorEmitter } from "@/firebase/error-emitter";
 
@@ -49,7 +49,9 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     startTransition(async () => {
         const vendorId = cart[0].vendorId;
 
-        // 1. Create the customer's order document reference
+        const batch = writeBatch(firestore);
+
+        // 1. Create the main order document for the customer
         const customerOrderRef = doc(collection(firestore, `customers/${user.uid}/orders`));
         const orderData = {
             id: customerOrderRef.id,
@@ -57,33 +59,30 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             vendorId: vendorId,
             total: subtotal,
             status: 'new',
-            createdAt: serverTimestamp(), // Use server timestamp for consistency
+            createdAt: serverTimestamp(),
         };
+        batch.set(customerOrderRef, orderData);
 
-        try {
-            // 2. Write the customer's order first
-            await setDoc(customerOrderRef, orderData);
+        // 2. Create a denormalized copy for the vendor
+        const vendorOrderRef = doc(firestore, `vendors/${vendorId}/orders/${customerOrderRef.id}`);
+        batch.set(vendorOrderRef, orderData);
 
-            // 3. Write items to subcollection (can also be a batch, but let's do it sequentially for clarity)
-            // Note: For production, batching item writes would be more efficient.
-            for (const item of cart) {
-              const orderItemRef = doc(collection(customerOrderRef, 'orderItems'));
-              await setDoc(orderItemRef, {
+        // 3. Create order items in a sub-collection for the customer's order
+        cart.forEach(item => {
+            const orderItemRef = doc(collection(customerOrderRef, 'orderItems'));
+            batch.set(orderItemRef, {
                 id: orderItemRef.id,
                 orderId: customerOrderRef.id,
                 productId: item.id,
                 quantity: item.quantity,
                 price: item.price,
-                name: item.name,
+                name: item.name, 
                 imageUrl: item.imageUrl,
-              });
-            }
+            });
+        });
 
-            // 4. Denormalize the order for the vendor
-            const vendorOrderRef = doc(firestore, `vendors/${vendorId}/orders/${customerOrderRef.id}`);
-            await setDoc(vendorOrderRef, orderData);
-
-            // 5. Success
+        try {
+            await batch.commit();
             toast({
                 title: "Order Placed!",
                 description: "Your order has been successfully placed.",
@@ -95,20 +94,18 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
         } catch (error) {
              console.error("Checkout failed:", error);
                 
-            // Create a detailed error for debugging security rules
             const permissionError = new FirestorePermissionError({
                 path: `customers/${user.uid}/orders or vendors/${vendorId}/orders`, // Approximate path
-                operation: 'write', // Batch write involves multiple operations
+                operation: 'write',
                 requestResourceData: orderData,
             });
             
-            // Emit the global error so it's caught by the error overlay
             errorEmitter.emit('permission-error', permissionError);
 
             toast({
                 variant: "destructive",
                 title: "Checkout Failed",
-                description: "Could not place your order due to a permissions error. Check the error overlay for details.",
+                description: "Could not place your order. Please check permissions.",
             });
         }
     });
@@ -175,7 +172,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                 </div>
             </ScrollArea>
 
-            <SheetFooter className="mt-auto flex flex-col gap-4 !sm:space-x-0">
+            <SheetFooter className="mt-auto flex flex-col gap-4">
                 <Separator />
                 <div className="flex justify-between items-center font-semibold">
                     <span>Subtotal</span>
