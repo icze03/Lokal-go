@@ -8,8 +8,8 @@ import {
     CardFooter,
 } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
-import { useFirestore, useUser } from "@/firebase";
-import { collectionGroup, doc, query, where, getDocs, getDoc, updateDoc } from "firebase/firestore";
+import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { collectionGroup, doc, query, where, updateDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState, useCallback } from "react";
@@ -29,55 +29,17 @@ export default function RiderDashboardPage() {
     const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
-    const [orders, setOrders] = useState<Order[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
     const [acceptingId, setAcceptingId] = useState<string | null>(null);
 
-    const fetchAvailableOrders = useCallback(async () => {
-        if (!firestore) return;
-        setIsLoading(true);
-        try {
-            const availableOrdersQuery = query(
-                collectionGroup(firestore, "orders"),
-                where("status", "==", "ready-for-pickup")
-            );
-            
-            const orderSnapshot = await getDocs(availableOrdersQuery);
-            const ordersData: Order[] = [];
-            
-            for (const orderDoc of orderSnapshot.docs) {
-                const order = orderDoc.data() as Omit<Order, 'id'> & { id: string };
-                const vendorRef = doc(firestore, 'vendors', order.vendorId);
-                const vendorSnap = await getDoc(vendorRef);
-                
-                if (vendorSnap.exists()) {
-                    const vendorData = vendorSnap.data();
-                    ordersData.push({ 
-                        ...order, 
-                        id: orderDoc.id,
-                        vendorName: vendorData.name,
-                        vendorAddress: vendorData.address 
-                    });
-                }
-            }
-            setOrders(ordersData);
-        } catch (error) {
-            console.error("Error fetching available orders:", error);
-            toast({ variant: "destructive", title: "Error", description: "Could not fetch available orders."})
-        } finally {
-            setIsLoading(false);
-        }
-    }, [firestore, toast]);
+    const availableOrdersQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(
+            collectionGroup(firestore, "orders"),
+            where("status", "==", "ready-for-pickup")
+        );
+    }, [firestore]);
 
-    useEffect(() => {
-        if (firestore && user) {
-            fetchAvailableOrders();
-        } else {
-            // If firestore or user are not ready, don't show a loader
-            // as the parent layout will be showing a loading state.
-            setIsLoading(false);
-        }
-    }, [firestore, user, fetchAvailableOrders]);
+    const { data: orders, isLoading } = useCollection<Order>(availableOrdersQuery);
 
     const handleAcceptOrder = async (order: Order) => {
         if (!user || !firestore) return;
@@ -99,7 +61,6 @@ export default function RiderDashboardPage() {
                 description: "The order is now in your deliveries list.",
             });
             
-            setOrders(prevOrders => prevOrders.filter(o => o.id !== order.id));
         } catch (error) {
             console.error("Error accepting order:", error);
             toast({
@@ -123,20 +84,21 @@ export default function RiderDashboardPage() {
     return (
         <div className="space-y-6">
             <h1 className="text-3xl font-bold font-headline">Available Orders for Pickup</h1>
-            {orders.length > 0 ? (
+            {orders && orders.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {orders.map(order => (
                         <Card key={order.id}>
                             <CardHeader>
                                 <CardTitle>Order #{order.id.substring(0, 7)}</CardTitle>
                                 <CardDescription>
-                                    From: <span className="font-semibold">{order.vendorName}</span>
+                                    From: <span className="font-semibold">{order.vendorName || '...'}</span>
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
                                 <p className="text-sm text-muted-foreground">
                                     Pickup at: {order.vendorAddress || 'Address not available'}
                                 </p>
+
                                 <p className="font-bold text-lg mt-2">${order.total.toFixed(2)}</p>
                             </CardContent>
                             <CardFooter>
