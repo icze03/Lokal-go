@@ -11,6 +11,7 @@ import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebas
 import { collection, query, where, orderBy } from "firebase/firestore";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { useMemo } from "react";
 
 type Delivery = {
     id: string;
@@ -27,14 +28,21 @@ export default function RiderHistoryPage() {
 
     const historyQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
+        // The query is simplified to filter by 'completed' status.
+        // orderBy('createdAt') is removed to prevent the need for a composite index, which was causing the permission error.
         return query(
             collection(firestore, `riderDeliveries/${user.uid}/orders`),
-            where('status', '==', 'completed'),
-            orderBy('createdAt', 'desc')
+            where('status', '==', 'completed')
         );
     }, [user, firestore]);
 
     const { data: deliveries, isLoading } = useCollection<Delivery>(historyQuery);
+
+    // Sort the deliveries on the client-side after they are fetched.
+    const sortedDeliveries = useMemo(() => {
+        if (!deliveries) return [];
+        return [...deliveries].sort((a, b) => b.createdAt.seconds - a.createdAt.seconds);
+    }, [deliveries]);
 
     return (
         <div className="space-y-6">
@@ -51,7 +59,7 @@ export default function RiderHistoryPage() {
                         </div>
                     )}
 
-                    {!isLoading && deliveries && (
+                    {!isLoading && (
                          <Table>
                             <TableHeader>
                                 <TableRow>
@@ -62,8 +70,8 @@ export default function RiderHistoryPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {deliveries.length > 0 ? (
-                                    deliveries.map((delivery) => (
+                                {sortedDeliveries.length > 0 ? (
+                                    sortedDeliveries.map((delivery) => (
                                         <TableRow key={delivery.id}>
                                             <TableCell className="font-medium">#{delivery.id.substring(0, 7)}</TableCell>
                                             <TableCell>{new Date(delivery.createdAt.seconds * 1000).toLocaleDateString()}</TableCell>
