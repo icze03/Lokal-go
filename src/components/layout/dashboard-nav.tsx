@@ -12,7 +12,8 @@ import {
   LogOut,
   LayoutDashboard,
   Heart,
-  Bike
+  Bike,
+  History,
 } from 'lucide-react';
 import {
   SidebarMenu,
@@ -41,6 +42,7 @@ const customerNavItems = [
 const riderNavItems = [
     { href: '/dashboard/rider', label: 'Available Orders', icon: Bike },
     { href: '/dashboard/rider/deliveries', label: 'My Deliveries', icon: ShoppingCart },
+    { href: '/dashboard/rider/history', label: 'History', icon: History },
 ];
 
 const commonSettings = { href: '/dashboard/settings', label: 'Settings', icon: Settings };
