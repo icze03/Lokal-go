@@ -1,6 +1,6 @@
 'use client';
 
-import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
 import { collection, query, orderBy, doc, setDoc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -21,12 +21,12 @@ const StatusBadge = ({ status }: { status: string }) => {
 
 const VendorOrderStatusButton = ({ order, vendor, onStatusChange }: { order: any, vendor: any, onStatusChange: (orderId: string, newStatus: string) => void }) => {
     const [isLoading, setIsLoading] = useState(false);
+    const firestore = useFirestore();
 
     const handleUpdate = async (newStatus: string) => {
         setIsLoading(true);
         if (newStatus === 'ready-for-pickup' && vendor) {
             // This is the new logic to create a document in 'availableOrders'
-            const firestore = useFirestore();
             const availableOrderRef = doc(firestore, 'availableOrders', order.id);
             // Include vendor details for the rider
             const orderWithVendorInfo = {
