@@ -27,6 +27,21 @@ export interface UseCollectionResult<T> {
 
 const isBrowser = typeof window !== 'undefined';
 
+function getQueryPath(query: Query | CollectionReference): string {
+    if ('path' in query && query.path) {
+        return query.path;
+    }
+    // This is a workaround for collectionGroup queries which don't have a .path property
+    if ('_query' in query && query._query && 'path' in query._query && query._query.path === null) {
+        const pathSegments = (query as any)._query.path.segments;
+        if (pathSegments.length === 0 && (query as any)._query.collectionGroup) {
+            return `(collectionGroup: ${(query as any)._query.collectionGroup})`;
+        }
+    }
+    return '[unknown]';
+}
+
+
 /**
  * React hook to subscribe to a Firestore collection or query in real-time.
  * Handles nullable references/queries.
@@ -83,10 +98,7 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
-        let path = '[unknown]';
-        if ('path' in memoizedTargetRefOrQuery) {
-            path = memoizedTargetRefOrQuery.path;
-        }
+        const path = getQueryPath(memoizedTargetRefOrQuery);
 
         const contextualError = new FirestorePermissionError({
           operation: 'list',

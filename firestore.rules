@@ -122,6 +122,14 @@ service cloud.firestore {
              request.auth.uid == customerId &&
              vendorId == request.resource.data.vendorId;
     }
+    
+    /**
+     * Checks if a rider is making a valid query for available orders.
+     */
+    function isQueryingAvailableOrders() {
+      // Allow if the user is a rider and the query is for 'ready-for-pickup' orders.
+      return isRider() && request.query.get("status") == "ready-for-pickup";
+    }
 
 
     /**
@@ -180,7 +188,8 @@ service cloud.firestore {
          * @principle Enforces ownership for reads/updates, and allows verified cross-user writes for creates.
          */
         match /orders/{orderId} {
-          allow get, list: if isOwner(vendorId) || isRider();
+          allow get: if isOwner(vendorId) || isRider();
+          allow list: if isOwner(vendorId) || isQueryingAvailableOrders();
           allow create: if isCreatingValidVendorOrder(vendorId);
           allow update: if isOwner(vendorId) || isRider();
           allow delete: if false; // Orders are not directly deletable.
