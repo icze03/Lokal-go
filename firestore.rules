@@ -100,18 +100,26 @@ service cloud.firestore {
     }
     
     /**
-     * Verifies that the order being created for a vendor is a valid copy of the one
-     * already created by the customer.
+     * Verifies that the user creating the customer-side order is the customer themselves.
      */
-    function isCreatingValidVendorOrder(vendorId, orderId) {
-      let customerId = request.auth.uid; // The creator MUST be the customer
-      let customerOrderPath = /databases/$(database)/documents/customers/$(customerId)/orders/$(orderId);
+    function isCreatingValidCustomerOrder(customerId) {
+        // The authenticated user must be the same one specified in the path,
+        // and the customerId in the order data must also match.
+        return isOwner(customerId) && request.resource.data.customerId == customerId;
+    }
+
+
+    /**
+     * Verifies that the denormalized order being created for a vendor is valid.
+     * This rule runs when a customer creates their order and a copy is sent to the vendor.
+     */
+    function isCreatingValidVendorOrder(vendorId) {
+      let customerId = request.resource.data.customerId;
       
-      // 1. The customer's original order must exist.
-      // 2. The user creating this must be the customer themselves.
-      // 3. The vendorId in the path must match the vendorId in the incoming order data.
-      return exists(customerOrderPath) &&
-             isOwner(customerId) &&
+      // 1. The user creating this (request.auth.uid) must be the customer themselves.
+      // 2. The vendorId in the path must match the vendorId in the incoming order data.
+      return isSignedIn() &&
+             request.auth.uid == customerId &&
              vendorId == request.resource.data.vendorId;
     }
 
@@ -173,7 +181,7 @@ service cloud.firestore {
          */
         match /orders/{orderId} {
           allow get, list: if isOwner(vendorId) || isRider();
-          allow create: if isCreatingValidVendorOrder(vendorId, orderId);
+          allow create: if isCreatingValidVendorOrder(vendorId);
           allow update: if isOwner(vendorId) || isRider();
           allow delete: if false; // Orders are not directly deletable.
         }
@@ -223,7 +231,7 @@ service cloud.firestore {
      */
     match /customers/{customerId}/orders/{orderId} {
       allow get, list: if isOwner(customerId) || isRider();
-      allow create: if isOwner(customerId) && request.resource.data.customerId == customerId;
+      allow create: if isCreatingValidCustomerOrder(customerId);
       allow update: if isOwner(customerId) || isRider() || isVendorForOrder();
       allow delete: if isOwner(customerId);
 
