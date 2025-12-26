@@ -1,13 +1,12 @@
 'use client';
 
 import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
-import { collection, query, orderBy, doc, setDoc } from "firebase/firestore";
+import { collection, query, orderBy, doc, writeBatch } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -20,31 +19,50 @@ const StatusBadge = ({ status }: { status: string }) => {
     return <Badge variant={variant}>{status.replace('-', ' ')}</Badge>
 }
 
-const VendorOrderStatusButton = ({ order, vendor, onStatusChange }: { order: any, vendor: any, onStatusChange: (orderId: string, newStatus: string) => void }) => {
+const VendorOrderStatusButton = ({ order, vendor }: { order: any, vendor: any }) => {
     const [isLoading, setIsLoading] = useState(false);
     const firestore = useFirestore();
     const { toast } = useToast();
+    const { user } = useUser();
 
     const handleUpdate = async (newStatus: string) => {
+        if (!firestore || !user) return;
         setIsLoading(true);
+        
+        const batch = writeBatch(firestore);
+
+        // Ref to the vendor's copy of the order
+        const vendorOrderRef = doc(firestore, 'vendors', user.uid, 'orders', order.id);
+        batch.update(vendorOrderRef, { status: newStatus });
+
+        // Ref to the customer's copy of the order
+        const customerOrderRef = doc(firestore, 'customers', order.customerId, 'orders', order.id);
+        batch.update(customerOrderRef, { status: newStatus });
+        
         try {
+            // If the order is ready for pickup, also add it to the public 'availableOrders' collection
             if (newStatus === 'ready-for-pickup' && vendor) {
                 const availableOrderRef = doc(firestore, 'availableOrders', order.id);
                 const orderWithVendorInfo = {
                     ...order,
-                    status: newStatus,
+                    status: newStatus, // Ensure the status is updated in the available order
                     vendorName: vendor.name,
                     vendorAddress: vendor.address,
                 };
-                await setDoc(availableOrderRef, orderWithVendorInfo);
+                batch.set(availableOrderRef, orderWithVendorInfo);
             }
-            onStatusChange(order.id, newStatus);
+
+            await batch.commit();
+            toast({
+                title: "Status Updated",
+                description: `Order #${order.id.substring(0,7)} is now ${newStatus.replace('-', ' ')}.`,
+            });
         } catch (error) {
             console.error("Error updating order status:", error);
             toast({
                 variant: "destructive",
                 title: "Update Failed",
-                description: "Could not make the order available for pickup. Please try again."
+                description: "Could not update order status. Please try again."
             });
         } finally {
             setIsLoading(false);
@@ -94,21 +112,6 @@ export default function OrdersPage() {
 
     const { data: vendor, isLoading: isVendorLoading } = useDoc(vendorRef);
     const { data: orders, isLoading: isOrdersLoading } = useCollection(ordersQuery);
-
-    const handleStatusChange = (orderId: string, newStatus: string) => {
-      if (!user || !firestore) return;
-      
-      const vendorOrderRef = doc(firestore, 'vendors', user.uid, 'orders', orderId);
-      updateDocumentNonBlocking(vendorOrderRef, { status: newStatus });
-
-      if (orders) {
-        const order = orders.find(o => o.id === orderId);
-        if (order) {
-            const customerOrderRef = doc(firestore, 'customers', order.customerId, 'orders', orderId);
-            updateDocumentNonBlocking(customerOrderRef, { status: newStatus });
-        }
-      }
-    };
     
     const isLoading = isOrdersLoading || isVendorLoading;
 
@@ -145,7 +148,7 @@ export default function OrdersPage() {
                                             <TableCell>Customer #{order.customerId.substring(0, 5)}</TableCell>
                                             <TableCell className="text-right">${order.total.toFixed(2)}</TableCell>
                                             <TableCell className="text-center">
-                                               <VendorOrderStatusButton order={order} vendor={vendor} onStatusChange={handleStatusChange} />
+                                               <VendorOrderStatusButton order={order} vendor={vendor} />
                                             </TableCell>
                                         </TableRow>
                                     ))
