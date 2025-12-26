@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 
 const StatusBadge = ({ status }: { status: string }) => {
@@ -22,24 +23,32 @@ const StatusBadge = ({ status }: { status: string }) => {
 const VendorOrderStatusButton = ({ order, vendor, onStatusChange }: { order: any, vendor: any, onStatusChange: (orderId: string, newStatus: string) => void }) => {
     const [isLoading, setIsLoading] = useState(false);
     const firestore = useFirestore();
+    const { toast } = useToast();
 
     const handleUpdate = async (newStatus: string) => {
         setIsLoading(true);
-        if (newStatus === 'ready-for-pickup' && vendor) {
-            // This is the new logic to create a document in 'availableOrders'
-            const availableOrderRef = doc(firestore, 'availableOrders', order.id);
-            // Include vendor details for the rider
-            const orderWithVendorInfo = {
-                ...order,
-                status: newStatus,
-                vendorName: vendor.name,
-                vendorAddress: vendor.address,
+        try {
+            if (newStatus === 'ready-for-pickup' && vendor) {
+                const availableOrderRef = doc(firestore, 'availableOrders', order.id);
+                const orderWithVendorInfo = {
+                    ...order,
+                    status: newStatus,
+                    vendorName: vendor.name,
+                    vendorAddress: vendor.address,
+                };
+                await setDoc(availableOrderRef, orderWithVendorInfo);
             }
-            await setDoc(availableOrderRef, orderWithVendorInfo);
+            onStatusChange(order.id, newStatus);
+        } catch (error) {
+            console.error("Error updating order status:", error);
+            toast({
+                variant: "destructive",
+                title: "Update Failed",
+                description: "Could not make the order available for pickup. Please try again."
+            });
+        } finally {
+            setIsLoading(false);
         }
-        onStatusChange(order.id, newStatus);
-        
-        setTimeout(() => setIsLoading(false), 2000);
     }
 
     switch (order.status) {
