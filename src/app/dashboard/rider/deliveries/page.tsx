@@ -9,9 +9,8 @@ import {
 } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { collectionGroup, query, where } from "firebase/firestore";
+import { collectionGroup, query, where, doc, updateDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
-import { doc, updateDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 
@@ -31,6 +30,7 @@ export default function RiderDeliveriesPage() {
 
     const deliveriesQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
+        // This query finds all orders across all vendors/customers that are assigned to the current rider.
         return query(
             collectionGroup(firestore, "orders"),
             where("riderId", "==", user.uid),
@@ -45,11 +45,11 @@ export default function RiderDeliveriesPage() {
         setUpdatingId(delivery.id);
 
         try {
-            // Update vendor's order copy
+            // Because 'orders' is a sub-collection, we need to know the parent vendor and customer
+            // to update the status. This info is on the delivery object itself.
             const vendorOrderRef = doc(firestore, 'vendors', delivery.vendorId, 'orders', delivery.id);
             await updateDoc(vendorOrderRef, { status: 'completed' });
 
-            // Update customer's order copy
             const customerOrderRef = doc(firestore, 'customers', delivery.customerId, 'orders', delivery.id);
             await updateDoc(customerOrderRef, { status: 'completed' });
 
