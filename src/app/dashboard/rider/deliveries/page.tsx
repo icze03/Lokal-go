@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { collectionGroup, query, where, doc, updateDoc } from "firebase/firestore";
+import { collection, query, doc, updateDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
@@ -30,11 +30,9 @@ export default function RiderDeliveriesPage() {
 
     const deliveriesQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        // This query finds all orders across all vendors/customers that are assigned to the current rider.
+        // This query now securely fetches from the rider's own deliveries subcollection.
         return query(
-            collectionGroup(firestore, "orders"),
-            where("riderId", "==", user.uid),
-            where("status", "==", "out-for-delivery")
+            collection(firestore, `riderDeliveries/${user.uid}/orders`)
         );
     }, [user, firestore]);
 
@@ -52,6 +50,11 @@ export default function RiderDeliveriesPage() {
 
             const customerOrderRef = doc(firestore, 'customers', delivery.customerId, 'orders', delivery.id);
             await updateDoc(customerOrderRef, { status: 'completed' });
+            
+            // We can also remove it from the rider's personal delivery list now
+            const riderDeliveryRef = doc(firestore, `riderDeliveries/${user.uid}/orders`, delivery.id);
+            await updateDoc(riderDeliveryRef, { status: 'completed' });
+
 
             toast({
                 title: "Delivery Complete!",
@@ -79,7 +82,7 @@ export default function RiderDeliveriesPage() {
                 </div>
             )}
 
-            {!isLoading && (!deliveries || deliveries.length === 0) && (
+            {!isLoading && (!deliveries || deliveries.filter(d => d.status === 'out-for-delivery').length === 0) && (
                 <Card>
                     <CardContent className="p-8 text-center">
                         <p className="text-muted-foreground">You have no active deliveries. Accept an order to get started!</p>
@@ -87,9 +90,9 @@ export default function RiderDeliveriesPage() {
                 </Card>
             )}
 
-            {!isLoading && deliveries && deliveries.length > 0 && (
+            {!isLoading && deliveries && deliveries.filter(d => d.status === 'out-for-delivery').length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {deliveries.map(delivery => (
+                    {deliveries.filter(d => d.status === 'out-for-delivery').map(delivery => (
                         <Card key={delivery.id}>
                             <CardHeader>
                                 <CardTitle>Order #{delivery.id.substring(0,7)}</CardTitle>

@@ -1,19 +1,4 @@
 
-/**
- * Core Philosophy: This ruleset enforces a strict, multi-role ownership model for the LokalGo platform.
- * Data is segregated by user type (customers, vendors, riders), and access control is primarily based
- * on the user's authenticated UID matching the document ID in the path. This ensures users can only
- * access their own data.
- *
- * Data Structure:
- * - /customers/{customerId} - Private data for a specific customer.
- * - /vendors/{vendorId} - Publicly readable vendor profiles, but only writable by the owner.
- * - /riders/{riderId} - Private data for a specific rider.
- * - /vendors/{vendorId}/products/{productId} - Products owned by a specific vendor.
- * - /.../orders/{orderId} - A collection group for all orders.
- * - /vendors/{vendorId}/reviews/{reviewId} - Publicly readable reviews, with writes controlled by the customer who authored the review.
- * - /blog/{blogId} - Publicly readable content.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -42,50 +27,21 @@ service cloud.firestore {
     function isExistingReviewOwner() {
       return isSignedIn() && resource != null && request.auth.uid == resource.data.customerId;
     }
-
-    // =========================
-    // COLLECTION GROUP ORDERS
-    // =========================
-    match /{path=**}/orders/{orderId} {
-      // Allow get/list for:
-      // - The customer who owns the order
-      // - The vendor who owns the order
-      // - Riders (if needed for delivery)
-      allow get, list: if request.auth != null &&
-        (
-          request.auth.uid == resource.data.customerId ||
-          request.auth.uid == resource.data.vendorId ||
-          isRider()
-        );
-
-      // Allow create only if:
-      // - A customer creates their own order
-      // - Or a customer creates a denormalized order for a vendor
-      allow create: if request.auth != null &&
-        (
-          request.auth.uid == request.resource.data.customerId
-        );
-
-      // Allow update only if:
-      // - Owner customer or vendor, or a rider
-      allow update: if request.auth != null &&
-        (
-          request.auth.uid == resource.data.customerId ||
-          request.auth.uid == resource.data.vendorId ||
-          isRider()
-        );
-
-      // No one can delete orders directly
-      allow delete: if false;
-
-        // Order Items can only be managed by the customer who owns the parent order.
-        // This assumes order items are in a subcollection of a customer's order.
-        match /orderItems/{orderItemId} {
-            // We read the customerId from the path of the parent order document.
-            allow read, write: if isOwner(path[2]);
-        }
+    function isCreatingValidCustomerOrder(customerId) {
+        return isOwner(customerId) && request.resource.data.customerId == customerId;
     }
-
+    function isCreatingValidVendorOrder(vendorId) {
+      let customerId = request.resource.data.customerId;
+      return isSignedIn() &&
+             request.auth.uid == customerId &&
+             vendorId == request.resource.data.vendorId;
+    }
+    function isVendorForOrder() {
+        return isSignedIn() && resource != null && request.auth.uid == resource.data.vendorId;
+    }
+    function isOrderRider() {
+      return isSignedIn() && resource != null && request.auth.uid == resource.data.riderId;
+    }
 
     // =========================
     // USER & VENDOR PROFILES
@@ -110,6 +66,13 @@ service cloud.firestore {
           allow update: if isOwner(vendorId) && isIdImmutable('vendorId');
           allow delete: if isOwner(vendorId);
         }
+        
+        match /orders/{orderId} {
+            allow get, list: if isOwner(vendorId);
+            allow create: if isCreatingValidVendorOrder(vendorId);
+            allow update: if isOwner(vendorId) || isRider();
+            allow delete: if false;
+        }
 
         match /reviews/{reviewId} {
           allow get, list: if true;
@@ -125,6 +88,30 @@ service cloud.firestore {
       allow create: if isOwner(riderId) && request.resource.data.id == riderId;
       allow update: if isExistingOwner(riderId) && isIdImmutable('id');
       allow delete: if isExistingOwner(riderId);
+    }
+    
+    match /customers/{customerId}/orders/{orderId} {
+      allow get, list: if isOwner(customerId) || isOrderRider();
+      allow create: if isCreatingValidCustomerOrder(customerId);
+      allow update: if isOwner(customerId) || isRider() || isVendorForOrder();
+      allow delete: if isOwner(customerId);
+
+      match /orderItems/{orderItemId} {
+        allow get, list, create, update, delete: if isOwner(customerId);
+      }
+    }
+    
+    // =========================
+    // RIDER-SPECIFIC COLLECTIONS
+    // =========================
+    
+    match /availableOrders/{orderId} {
+        allow read: if isRider();
+        allow write: if isSignedIn(); // Allow vendors to create, riders to delete (via transaction)
+    }
+
+    match /riderDeliveries/{riderId}/{path=**} {
+        allow read, write: if isOwner(riderId);
     }
 
     // =========================

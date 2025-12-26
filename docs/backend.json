@@ -330,6 +330,18 @@
         "$ref": "#/entities/Blog"
       },
       "description": "Publicly readable blog posts."
+    },
+    "/availableOrders/{orderId}": {
+        "schema": {
+            "$ref": "#/entities/Order"
+        },
+        "description": "Stores orders that are ready for pickup by any rider."
+    },
+    "/riderDeliveries/{riderId}/orders/{orderId}": {
+        "schema": {
+            "$ref": "#/entities/Order"
+        },
+        "description": "Sub-collection for orders currently being delivered by a specific rider."
     }
   }
 }

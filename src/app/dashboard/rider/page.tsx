@@ -9,10 +9,10 @@ import {
 } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { collectionGroup, doc, query, where, updateDoc } from "firebase/firestore";
+import { collection, doc, updateDoc, getDoc, setDoc, deleteDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect, useState, useCallback } from "react";
+import { useState } from "react";
 
 type Order = {
     id: string;
@@ -33,10 +33,8 @@ export default function RiderDashboardPage() {
 
     const availableOrdersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(
-            collectionGroup(firestore, "orders"),
-            where("status", "==", "ready-for-pickup")
-        );
+        // This query is now secure because it targets a dedicated 'availableOrders' collection.
+        return collection(firestore, "availableOrders");
     }, [firestore]);
 
     const { data: orders, isLoading } = useCollection<Order>(availableOrdersQuery);
@@ -48,13 +46,20 @@ export default function RiderDashboardPage() {
         try {
             const updates = { status: 'out-for-delivery', riderId: user.uid };
 
-            // Update the vendor's order
+            // Update the original order documents
             const vendorOrderRef = doc(firestore, 'vendors', order.vendorId, 'orders', order.id);
             await updateDoc(vendorOrderRef, updates);
             
-            // Update the customer's order
             const customerOrderRef = doc(firestore, 'customers', order.customerId, 'orders', order.id);
             await updateDoc(customerOrderRef, updates);
+
+            // Add the order to the rider's personal delivery list
+            const riderDeliveryRef = doc(firestore, `riderDeliveries/${user.uid}/orders`, order.id);
+            await setDoc(riderDeliveryRef, { ...order, ...updates });
+
+            // Remove the order from the public 'availableOrders' list
+            const availableOrderRef = doc(firestore, 'availableOrders', order.id);
+            await deleteDoc(availableOrderRef);
 
             toast({
                 title: "Order Accepted",

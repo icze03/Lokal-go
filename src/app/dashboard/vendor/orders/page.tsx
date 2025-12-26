@@ -1,7 +1,7 @@
 'use client';
 
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { collection, query, orderBy, doc } from "firebase/firestore";
+import { collection, query, orderBy, doc, setDoc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,14 +19,26 @@ const StatusBadge = ({ status }: { status: string }) => {
     return <Badge variant={variant}>{status.replace('-', ' ')}</Badge>
 }
 
-const VendorOrderStatusButton = ({ order, onStatusChange }: { order: any, onStatusChange: (orderId: string, newStatus: string) => void }) => {
+const VendorOrderStatusButton = ({ order, vendor, onStatusChange }: { order: any, vendor: any, onStatusChange: (orderId: string, newStatus: string) => void }) => {
     const [isLoading, setIsLoading] = useState(false);
 
-    const handleUpdate = (newStatus: string) => {
+    const handleUpdate = async (newStatus: string) => {
         setIsLoading(true);
+        if (newStatus === 'ready-for-pickup' && vendor) {
+            // This is the new logic to create a document in 'availableOrders'
+            const firestore = useFirestore();
+            const availableOrderRef = doc(firestore, 'availableOrders', order.id);
+            // Include vendor details for the rider
+            const orderWithVendorInfo = {
+                ...order,
+                status: newStatus,
+                vendorName: vendor.name,
+                vendorAddress: vendor.address,
+            }
+            await setDoc(availableOrderRef, orderWithVendorInfo);
+        }
         onStatusChange(order.id, newStatus);
-        // The parent component handles the async update, but we can reset the loader state after a delay
-        // to handle UI feedback in case of rapid clicks.
+        
         setTimeout(() => setIsLoading(false), 2000);
     }
 
@@ -58,6 +70,11 @@ export default function OrdersPage() {
     const { user } = useUser();
     const firestore = useFirestore();
 
+    const vendorRef = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return doc(firestore, `vendors`, user.uid);
+    }, [user, firestore]);
+
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(
@@ -66,7 +83,8 @@ export default function OrdersPage() {
         );
     }, [user, firestore]);
 
-    const { data: orders, isLoading } = useCollection(ordersQuery);
+    const { data: vendor, isLoading: isVendorLoading } = useDoc(vendorRef);
+    const { data: orders, isLoading: isOrdersLoading } = useCollection(ordersQuery);
 
     const handleStatusChange = (orderId: string, newStatus: string) => {
       if (!user || !firestore) return;
@@ -82,6 +100,8 @@ export default function OrdersPage() {
         }
       }
     };
+    
+    const isLoading = isOrdersLoading || isVendorLoading;
 
     return (
         <div className="space-y-6">
@@ -116,7 +136,7 @@ export default function OrdersPage() {
                                             <TableCell>Customer #{order.customerId.substring(0, 5)}</TableCell>
                                             <TableCell className="text-right">${order.total.toFixed(2)}</TableCell>
                                             <TableCell className="text-center">
-                                               <VendorOrderStatusButton order={order} onStatusChange={handleStatusChange} />
+                                               <VendorOrderStatusButton order={order} vendor={vendor} onStatusChange={handleStatusChange} />
                                             </TableCell>
                                         </TableRow>
                                     ))
