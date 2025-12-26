@@ -6,6 +6,7 @@ import { FirebaseClientProvider } from '@/firebase';
 export const metadata: Metadata = {
   title: 'LokalGo',
   description: 'Connecting communities with local food vendors.',
+  manifest: '/manifest.json'
 };
 
 export default function RootLayout({
