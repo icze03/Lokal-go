@@ -135,7 +135,7 @@ service cloud.firestore {
       * Checks if the user is the rider assigned to the order.
       */
     function isOrderRider() {
-      return isSignedIn() && request.auth.uid == resource.data.riderId;
+      return isSignedIn() && resource != null && request.auth.uid == resource.data.riderId;
     }
 
 
@@ -197,7 +197,7 @@ service cloud.firestore {
         match /orders/{orderId} {
             allow get: if isOwner(vendorId) || isRider();
             // This is the collection group query rule.
-            allow list: if isOwner(vendorId) || isQueryingAvailableOrders() || (isRider() && request.auth.uid == resource.data.riderId);
+            allow list: if isOwner(vendorId) || isQueryingAvailableOrders() || (isRider() && request.query.get("riderId") == request.auth.uid);
             allow create: if isCreatingValidVendorOrder(vendorId);
             allow update: if isOwner(vendorId) || isRider();
             allow delete: if false; // Orders are not directly deletable.
@@ -281,3 +281,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
