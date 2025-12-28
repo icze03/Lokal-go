@@ -1,14 +1,142 @@
 'use client';
 
 import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { collection, doc } from "firebase/firestore";
-import { Loader2 } from "lucide-react";
+import { addDoc, collection, doc } from "firebase/firestore";
+import { Loader2, Star } from "lucide-react";
 import Image from "next/image";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useParams, notFound } from "next/navigation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useToast } from "@/hooks/use-toast";
+import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+
+const reviewSchema = z.object({
+    rating: z.number().min(1, "Please select a rating").max(5),
+    text: z.string().min(10, "Review must be at least 10 characters long."),
+});
+
+function StarRating({ field }: { field: any }) {
+    return (
+        <div className="flex items-center gap-1">
+            {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                    type="button"
+                    key={star}
+                    onClick={() => field.onChange(star)}
+                    className="focus:outline-none"
+                >
+                    <Star
+                        className={`h-8 w-8 cursor-pointer transition-colors ${
+                            field.value >= star
+                                ? "text-yellow-400 fill-yellow-400"
+                                : "text-gray-300"
+                        }`}
+                    />
+                </button>
+            ))}
+        </div>
+    );
+}
+
+
+function ReviewDialog({ order }: { order: any }) {
+    const [open, setOpen] = useState(false);
+    const { user } = useUser();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+
+    const form = useForm<z.infer<typeof reviewSchema>>({
+        resolver: zodResolver(reviewSchema),
+        defaultValues: {
+            rating: 0,
+            text: "",
+        },
+    });
+
+    const onSubmit = (values: z.infer<typeof reviewSchema>) => {
+        if (!user || !firestore) return;
+
+        const reviewData = {
+            ...values,
+            customerId: user.uid,
+            vendorId: order.vendorId,
+            createdAt: new Date(),
+        };
+
+        const reviewsRef = collection(firestore, 'vendors', order.vendorId, 'reviews');
+        addDocumentNonBlocking(reviewsRef, reviewData);
+
+        toast({
+            title: "Review Submitted!",
+            description: "Thank you for your feedback.",
+        });
+        setOpen(false);
+        form.reset();
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button>Leave a Review</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Share Your Feedback</DialogTitle>
+                    <DialogDescription>Let the vendor know how they did.</DialogDescription>
+                </DialogHeader>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                        <FormField
+                            control={form.control}
+                            name="rating"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Overall Rating</FormLabel>
+                                    <FormControl>
+                                        <StarRating field={field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="text"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Your Review</FormLabel>
+                                    <FormControl>
+                                        <Textarea
+                                            placeholder="What did you like or dislike? How could they improve?"
+                                            {...field}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <DialogFooter>
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Submit Review
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 const StatusBadge = ({ status }: { status: string }) => {
     let variant: "default" | "secondary" | "destructive" = "secondary";
@@ -115,6 +243,18 @@ export default function OrderDetailsPage() {
                     </div>
                 </CardFooter>
             </Card>
+
+             {order.status === 'completed' && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Share Your Experience</CardTitle>
+                        <CardDescription>Your feedback helps the vendor improve and lets other customers know what to expect.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <ReviewDialog order={order} />
+                    </CardContent>
+                </Card>
+            )}
         </div>
     );
 }
