@@ -126,7 +126,7 @@ function AddProductDialog({ vendorId }: { vendorId: string }) {
             }
         }}>
             <DialogTrigger asChild>
-                <Button>
+                <Button size="sm">
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Product
                 </Button>
             </DialogTrigger>
@@ -249,13 +249,15 @@ export default function ProductsPage() {
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
-                <h1 className="text-3xl font-bold font-headline">Products</h1>
+                <div>
+                    <h1 className="text-3xl font-bold font-headline">Products</h1>
+                    <CardDescription>View, edit, and manage your products.</CardDescription>
+                </div>
                 {user && <AddProductDialog vendorId={user.uid} />}
             </div>
             <Card>
                 <CardHeader>
                     <CardTitle>Your Product Listings</CardTitle>
-                    <CardDescription>View, edit, and manage your products.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     {isLoading ? (
@@ -271,7 +273,7 @@ export default function ProductsPage() {
                                     </TableHead>
                                     <TableHead>Name</TableHead>
                                     <TableHead>Status</TableHead>
-                                    <TableHead>Price</TableHead>
+                                    <TableHead className="hidden md:table-cell">Price</TableHead>
                                     <TableHead className="hidden md:table-cell">Stock</TableHead>
                                     <TableHead>
                                         <span className="sr-only">Actions</span>
@@ -298,7 +300,7 @@ export default function ProductsPage() {
                                                     {product.status}
                                                 </Badge>
                                             </TableCell>
-                                            <TableCell>${product.price.toFixed(2)}</TableCell>
+                                            <TableCell className="hidden md:table-cell">${product.price.toFixed(2)}</TableCell>
                                             <TableCell className="hidden md:table-cell">{product.stock}</TableCell>
                                             <TableCell>
                                                 <DropdownMenu>

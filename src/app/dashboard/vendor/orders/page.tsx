@@ -5,7 +5,7 @@ import { collection, query, orderBy, doc, writeBatch } from "firebase/firestore"
 import { Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/componentsui/badge";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -133,8 +133,8 @@ export default function OrdersPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Order ID</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Customer</TableHead>
+                                    <TableHead className="hidden sm:table-cell">Date</TableHead>
+                                    <TableHead className="hidden md:table-cell">Customer</TableHead>
                                     <TableHead className="text-right">Amount</TableHead>
                                     <TableHead className="w-[180px] text-center">Action</TableHead>
                                 </TableRow>
@@ -144,8 +144,8 @@ export default function OrdersPage() {
                                     orders.map((order) => (
                                         <TableRow key={order.id}>
                                             <TableCell className="font-medium">#{order.id.substring(0, 7)}</TableCell>
-                                            <TableCell>{new Date(order.createdAt.seconds * 1000).toLocaleDateString()}</TableCell>
-                                            <TableCell>Customer #{order.customerId.substring(0, 5)}</TableCell>
+                                            <TableCell className="hidden sm:table-cell">{new Date(order.createdAt.seconds * 1000).toLocaleDateString()}</TableCell>
+                                            <TableCell className="hidden md:table-cell">Customer #{order.customerId.substring(0, 5)}</TableCell>
                                             <TableCell className="text-right">${order.total.toFixed(2)}</TableCell>
                                             <TableCell className="text-center">
                                                <VendorOrderStatusButton order={order} vendor={vendor} />

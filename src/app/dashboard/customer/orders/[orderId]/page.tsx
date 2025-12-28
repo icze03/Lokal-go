@@ -53,7 +53,7 @@ export default function OrderDetailsPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-bold font-headline">Order #{order.id.substring(0, 7)}</h1>
                     <p className="text-muted-foreground">
@@ -71,17 +71,17 @@ export default function OrderDetailsPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="w-[80px]">Item</TableHead>
+                                <TableHead className="w-[80px] hidden sm:table-cell">Item</TableHead>
                                 <TableHead>Product</TableHead>
-                                <TableHead className="text-center">Quantity</TableHead>
-                                <TableHead className="text-right">Price</TableHead>
+                                <TableHead className="text-center">Qty</TableHead>
+                                <TableHead className="text-right hidden sm:table-cell">Price</TableHead>
                                 <TableHead className="text-right">Total</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {orderItems && orderItems.map(item => (
                                 <TableRow key={item.id}>
-                                    <TableCell>
+                                    <TableCell className="hidden sm:table-cell">
                                         <Image 
                                             src={item.imageUrl} 
                                             alt={item.name} 
@@ -92,7 +92,7 @@ export default function OrderDetailsPage() {
                                     </TableCell>
                                     <TableCell className="font-medium">{item.name}</TableCell>
                                     <TableCell className="text-center">{item.quantity}</TableCell>
-                                    <TableCell className="text-right">${item.price.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right hidden sm:table-cell">${item.price.toFixed(2)}</TableCell>
                                     <TableCell className="text-right">${(item.price * item.quantity).toFixed(2)}</TableCell>
                                 </TableRow>
                             ))}

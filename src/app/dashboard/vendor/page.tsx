@@ -133,8 +133,8 @@ import { useMemo } from "react";
               <TableHeader>
                 <TableRow>
                   <TableHead>Customer</TableHead>
-                  <TableHead className="hidden sm:table-cell">Status</TableHead>
-                  <TableHead className="hidden sm:table-cell">Date</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="hidden md:table-cell">Date</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                 </TableRow>
               </TableHeader>
@@ -144,16 +144,13 @@ import { useMemo } from "react";
                     <TableRow key={order.id}>
                       <TableCell>
                         <div className="font-medium">{order.customerName || `Customer #${order.customerId.substring(0,5)}`}</div>
-                        <div className="hidden text-sm text-muted-foreground md:inline">
-                          {order.customerEmail}
-                        </div>
                       </TableCell>
-                      <TableCell className="hidden sm:table-cell">
+                      <TableCell>
                         <Badge className="text-xs" variant={order.status === 'completed' ? 'default' : 'secondary'}>
                           {order.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="hidden sm:table-cell">
+                      <TableCell className="hidden md:table-cell">
                         {new Date(order.createdAt.seconds * 1000).toLocaleDateString()}
                       </TableCell>
                       <TableCell className="text-right">${order.total.toFixed(2)}</TableCell>
