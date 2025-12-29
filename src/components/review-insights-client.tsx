@@ -25,7 +25,13 @@ export function ReviewInsightsClient({ reviews }: ReviewInsightsClientProps) {
   const handleGenerateInsights = () => {
     setError(null);
     startTransition(async () => {
-      const result = await generateInsightsAction({ reviews });
+      // Sanitize the reviews to only pass plain data to the server action.
+      const sanitizedReviews = reviews.map(review => ({
+        text: review.text,
+        rating: review.rating,
+      }));
+
+      const result = await generateInsightsAction({ reviews: sanitizedReviews });
       if (result.success) {
         setInsights(result.data);
       } else {
