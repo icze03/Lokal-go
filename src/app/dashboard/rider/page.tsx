@@ -8,7 +8,7 @@ import {
     CardFooter,
 } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
-import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
 import { collection, doc, updateDoc, getDoc, setDoc, deleteDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -38,13 +38,20 @@ export default function RiderDashboardPage() {
     }, [firestore]);
 
     const { data: orders, isLoading } = useCollection<Order>(availableOrdersQuery);
+    
+    const riderRef = useMemoFirebase(() => {
+        if(!user || !firestore) return null;
+        return doc(firestore, 'riders', user.uid);
+    }, [user, firestore]);
+
+    const {data: rider} = useDoc(riderRef);
 
     const handleAcceptOrder = async (order: Order) => {
-        if (!user || !firestore) return;
+        if (!user || !firestore || !rider) return;
         setAcceptingId(order.id);
 
         try {
-            const updates = { status: 'out-for-delivery', riderId: user.uid };
+            const updates = { status: 'out-for-delivery', riderId: user.uid, riderName: `${rider.firstName} ${rider.lastName}` };
 
             // Update the original order documents
             const vendorOrderRef = doc(firestore, 'vendors', order.vendorId, 'orders', order.id);
@@ -104,7 +111,7 @@ export default function RiderDashboardPage() {
                                     Pickup at: {order.vendorAddress || 'Address not available'}
                                 </p>
 
-                                <p className="font-bold text-lg mt-2">${order.total.toFixed(2)}</p>
+                                <p className="font-bold text-lg mt-2">₱{order.total.toFixed(2)}</p>
                             </CardContent>
                             <CardFooter>
                                 <Button 

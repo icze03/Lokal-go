@@ -97,7 +97,7 @@ export default function RiderDeliveriesPage() {
                             <CardHeader>
                                 <CardTitle>Order #{delivery.id.substring(0,7)}</CardTitle>
                                 <CardDescription>
-                                    Total: <span className="font-bold">${delivery.total.toFixed(2)}</span>
+                                    Total: <span className="font-bold">₱{delivery.total.toFixed(2)}</span>
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>

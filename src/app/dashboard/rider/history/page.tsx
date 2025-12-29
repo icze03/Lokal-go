@@ -78,7 +78,7 @@ export default function RiderHistoryPage() {
                                             <TableCell>
                                                 <Badge variant="default" className="capitalize">{delivery.status}</Badge>
                                             </TableCell>
-                                            <TableCell className="text-right">${delivery.total.toFixed(2)}</TableCell>
+                                            <TableCell className="text-right">₱{delivery.total.toFixed(2)}</TableCell>
                                         </TableRow>
                                     ))
                                 ) : (

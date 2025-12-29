@@ -66,7 +66,7 @@ export default function CustomerOrdersPage() {
                       <TableCell>
                         <StatusBadge status={order.status} />
                       </TableCell>
-                      <TableCell className="text-right">${order.total.toFixed(2)}</TableCell>
+                      <TableCell className="text-right">₱{order.total.toFixed(2)}</TableCell>
                       <TableCell className="text-right">
                         <Button asChild variant="outline" size="sm">
                           <Link href={`/dashboard/customer/orders/${order.id}`}>

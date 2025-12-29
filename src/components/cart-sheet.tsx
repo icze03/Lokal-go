@@ -142,7 +142,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                         />
                         <div className="flex-1">
                         <p className="font-medium">{item.name}</p>
-                        <p className="text-sm text-muted-foreground">${item.price.toFixed(2)}</p>
+                        <p className="text-sm text-muted-foreground">₱{item.price.toFixed(2)}</p>
                         </div>
                         <div className="flex items-center gap-2">
                         <Button
@@ -177,7 +177,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                   <Separator />
                   <div className="flex justify-between items-center font-semibold">
                       <span>Subtotal</span>
-                      <span>${subtotal.toFixed(2)}</span>
+                      <span>₱{subtotal.toFixed(2)}</span>
                   </div>
               </div>
               <div className="flex flex-col gap-2">

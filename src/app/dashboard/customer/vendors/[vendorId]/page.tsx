@@ -86,7 +86,7 @@ export default function VendorMenuPage() {
                                 <CardDescription>{product.description}</CardDescription>
                             </CardHeader>
                             <CardContent className="flex-grow">
-                                <p className="text-lg font-semibold">${product.price.toFixed(2)}</p>
+                                <p className="text-lg font-semibold">₱{product.price.toFixed(2)}</p>
                             </CardContent>
                             <CardFooter>
                                 <Button className="w-full" onClick={() => handleAddToCart(product)}>

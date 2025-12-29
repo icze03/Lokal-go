@@ -146,7 +146,7 @@ export default function OrdersPage() {
                                             <TableCell className="font-medium">#{order.id.substring(0, 7)}</TableCell>
                                             <TableCell className="hidden sm:table-cell">{new Date(order.createdAt.seconds * 1000).toLocaleDateString()}</TableCell>
                                             <TableCell className="hidden md:table-cell">Customer #{order.customerId.substring(0, 5)}</TableCell>
-                                            <TableCell className="text-right">${order.total.toFixed(2)}</TableCell>
+                                            <TableCell className="text-right">₱{order.total.toFixed(2)}</TableCell>
                                             <TableCell className="text-center">
                                                <VendorOrderStatusButton order={order} vendor={vendor} />
                                             </TableCell>

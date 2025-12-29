@@ -90,7 +90,7 @@ import { useMemo } from "react";
                 <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">${dashboardData.totalRevenue.toFixed(2)}</div>
+                <div className="text-2xl font-bold">₱{dashboardData.totalRevenue.toFixed(2)}</div>
                 <p className="text-xs text-muted-foreground">
                     +{dashboardData.revenueChange}% from last month
                 </p>
@@ -153,7 +153,7 @@ import { useMemo } from "react";
                       <TableCell className="hidden md:table-cell">
                         {new Date(order.createdAt.seconds * 1000).toLocaleDateString()}
                       </TableCell>
-                      <TableCell className="text-right">${order.total.toFixed(2)}</TableCell>
+                      <TableCell className="text-right">₱{order.total.toFixed(2)}</TableCell>
                     </TableRow>
                   ))
                 ) : (

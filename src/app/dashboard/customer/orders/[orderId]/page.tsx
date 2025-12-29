@@ -187,6 +187,11 @@ export default function OrderDetailsPage() {
                     <p className="text-muted-foreground">
                         Placed on {new Date(order.createdAt.seconds * 1000).toLocaleDateString()}
                     </p>
+                    {order.riderName && (
+                         <p className="text-muted-foreground">
+                            Delivered by: {order.riderName}
+                        </p>
+                    )}
                 </div>
                 <StatusBadge status={order.status} />
             </div>
@@ -220,8 +225,8 @@ export default function OrderDetailsPage() {
                                     </TableCell>
                                     <TableCell className="font-medium">{item.name}</TableCell>
                                     <TableCell className="text-center">{item.quantity}</TableCell>
-                                    <TableCell className="text-right hidden sm:table-cell">${item.price.toFixed(2)}</TableCell>
-                                    <TableCell className="text-right">${(item.price * item.quantity).toFixed(2)}</TableCell>
+                                    <TableCell className="text-right hidden sm:table-cell">₱{item.price.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right">₱{(item.price * item.quantity).toFixed(2)}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
@@ -230,16 +235,16 @@ export default function OrderDetailsPage() {
                 <CardFooter className="flex flex-col items-end gap-2 bg-secondary/50 p-6">
                     <div className="flex justify-between w-full max-w-xs">
                         <span className="text-muted-foreground">Subtotal</span>
-                        <span>${order.total.toFixed(2)}</span>
+                        <span>₱{order.total.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between w-full max-w-xs">
                         <span className="text-muted-foreground">Taxes & Fees</span>
-                        <span>$0.00</span>
+                        <span>₱0.00</span>
                     </div>
                     <Separator className="my-2 bg-border w-full max-w-xs" />
                     <div className="flex justify-between w-full max-w-xs font-bold text-lg">
                         <span>Total</span>
-                        <span>${order.total.toFixed(2)}</span>
+                        <span>₱{order.total.toFixed(2)}</span>
                     </div>
                 </CardFooter>
             </Card>

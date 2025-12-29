@@ -451,7 +451,7 @@ export default function ProductsPage() {
                                                     {product.status}
                                                 </Badge>
                                             </TableCell>
-                                            <TableCell className="hidden md:table-cell">${product.price.toFixed(2)}</TableCell>
+                                            <TableCell className="hidden md:table-cell">₱{product.price.toFixed(2)}</TableCell>
                                             <TableCell className="hidden md:table-cell">{product.stock}</TableCell>
                                             <TableCell>
                                                 <DropdownMenu>
