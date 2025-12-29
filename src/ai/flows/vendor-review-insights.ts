@@ -4,14 +4,14 @@
  * @fileOverview An AI agent for providing vendor review insights.
  *
  * - getVendorReviewInsights - A function that generates insights from customer reviews for vendors.
- * - VendorReviewInsightsInput - The input type for the getVendorReviewInsights function.
- * - VendorReviewInsightsOutput - The return type for the getVendorReviewInsights function.
+ * - VendorReviewInsightsInput - The input type for the getVendorReviewAI function.
+ * - VendorReviewInsightsOutput - The return type for the getVendorReviewAI function.
  */
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-const VendorReviewInsightsInputSchema = z.object({
+export const VendorReviewInsightsInputSchema = z.object({
   reviews: z.array(
     z.object({
       text: z.string().describe('The text content of the customer review.'),
@@ -21,47 +21,34 @@ const VendorReviewInsightsInputSchema = z.object({
 });
 export type VendorReviewInsightsInput = z.infer<typeof VendorReviewInsightsInputSchema>;
 
-const VendorReviewInsightsOutputSchema = z.object({
-  summary: z.string().describe('A summary of the customer reviews, highlighting key areas for improvement and positive feedback.'),
-  positiveFeedback: z.array(z.string()).describe('Specific examples of positive feedback from the reviews.'),
-  areasForImprovement: z.array(z.string()).describe('Specific areas where the vendor can improve based on the reviews.'),
+
+export const VendorReviewInsightsOutputSchema = z.object({
+    positiveFeedback: z.string().describe("A summary of the key positive themes from the reviews. What did customers consistently like?"),
+    areasForImprovement: z.string().describe("A summary of the most critical areas for improvement based on the reviews. What did customers dislike?"),
+    keyTheme: z.string().describe("The single most common theme or topic mentioned across all reviews (e.g., 'food quality', 'delivery speed', 'customer service')."),
 });
 export type VendorReviewInsightsOutput = z.infer<typeof VendorReviewInsightsOutputSchema>;
 
-export async function getVendorReviewInsights(input: VendorReviewInsightsInput): Promise<VendorReviewInsightsOutput> {
-  return vendorReviewInsightsFlow(input);
-}
-
-const prompt = ai.definePrompt({
-  name: 'vendorReviewInsightsPrompt',
-  input: {schema: VendorReviewInsightsInputSchema},
-  output: {schema: VendorReviewInsightsOutputSchema},
-  prompt: `You are an AI assistant that analyzes customer reviews for a vendor and provides actionable insights.
-
-  Your goal is to:
-  1. Summarize the overall sentiment of the reviews.
-  2. Identify specific positive feedback mentioned in the reviews.
-  3. Identify areas where the vendor can improve based on the reviews.
-
-  Consider the rating given by the customer when determining if it should impact the summary.
-  For example, a 1-star review should be weighted more heavily than a 5-star review when determining areas for improvement.
-
-  Reviews:
-  {{#each reviews}}
-  Review: {{{this.text}}}
-  Rating: {{{this.rating}}}
-  {{/each}}
-  `,
-});
-
-const vendorReviewInsightsFlow = ai.defineFlow(
+const vendorReviewInsightsPrompt = ai.definePrompt(
   {
-    name: 'vendorReviewInsightsFlow',
-    inputSchema: VendorReviewInsightsInputSchema,
-    outputSchema: VendorReviewInsightsOutputSchema,
+    name: 'vendorReviewInsightsPrompt',
+    input: { schema: VendorReviewInsightsInputSchema },
+    output: { schema: VendorReviewInsightsOutputSchema },
+    prompt: `You are an expert business analyst specializing in the food service industry. Your task is to analyze a list of customer reviews for a local food vendor and provide a clear, concise, and actionable summary.
+
+    Analyze the following reviews:
+    {{#each reviews}}
+    - Review: "{{this.text}}", Rating: {{this.rating}}/5
+    {{/each}}
+    
+    Based on these reviews, please provide the following insights:
+    1.  **Positive Feedback**: Summarize what customers consistently liked.
+    2.  **Areas for Improvement**: Summarize the most important things that customers think could be better.
+    3.  **Key Theme**: Identify the single most talked-about aspect (e.g., "food quality", "price", "delivery time").`,
   },
-  async input => {
-    const {output} = await prompt(input);
-    return output!;
-  }
 );
+
+export async function getVendorReviewInsights(input: VendorReviewInsightsInput): Promise<VendorReviewInsightsOutput> {
+  const {output} = await vendorReviewInsightsPrompt(input);
+  return output!;
+}
