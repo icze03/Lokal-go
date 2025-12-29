@@ -1,10 +1,10 @@
 'use client';
 
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { collection } from "firebase/firestore";
+import { collection, query, orderBy, limit } from "firebase/firestore";
 import { ReviewInsightsClient } from "@/components/review-insights-client";
 import { Loader2 } from "lucide-react";
-import type { VendorReviewInsightsInput } from "@/ai/flows/vendor-review-insights";
+import type { VendorReviewInsightsInput } from "@/ai/schemas/vendor-review-insights";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function ReviewsPage() {
@@ -13,7 +13,11 @@ export default function ReviewsPage() {
 
   const reviewsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
-    return collection(firestore, `vendors/${user.uid}/reviews`);
+    return query(
+      collection(firestore, `vendors/${user.uid}/reviews`),
+      orderBy("createdAt", "desc"),
+      limit(10)
+    );
   }, [user, firestore]);
 
   const { data: reviews, isLoading } = useCollection<VendorReviewInsightsInput['reviews'][0]>(reviewsQuery);

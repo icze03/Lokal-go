@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Lightbulb, ThumbsUp, ChevronsUp, Loader2, AlertCircle, Sparkles } from 'lucide-react';
 import { generateInsightsAction } from '@/app/dashboard/reviews/_actions';
-import type { VendorReviewInsightsInput, VendorReviewInsightsOutput } from '@/ai/flows/vendor-review-insights';
+import type { VendorReviewInsightsInput, VendorReviewInsightsOutput } from "@/ai/schemas/vendor-review-insights";
 import { useToast } from '@/hooks/use-toast';
 
 type Review = {

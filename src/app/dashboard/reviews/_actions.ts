@@ -1,6 +1,7 @@
 'use server';
 
-import { getVendorReviewInsights, VendorReviewInsightsInput } from "@/ai/flows/vendor-review-insights";
+import { getVendorReviewInsights } from "@/ai/flows/vendor-review-insights";
+import type { VendorReviewInsightsInput } from "@/ai/schemas/vendor-review-insights";
 
 export async function generateInsightsAction(input: VendorReviewInsightsInput) {
     try {
