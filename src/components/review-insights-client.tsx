@@ -56,7 +56,7 @@ export function ReviewInsightsClient({ reviews }: ReviewInsightsClientProps) {
       <Card className="lg:col-span-1">
         <CardHeader>
           <CardTitle>Customer Reviews</CardTitle>
-          <CardDescription>Here are your recent customer reviews.</CardDescription>
+          <CardDescription>Here are your 10 most recent customer reviews.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 max-h-[600px] overflow-y-auto">
           {reviews.map((review, index) => (
