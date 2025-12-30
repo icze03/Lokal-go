@@ -13,6 +13,7 @@ import {
   Heart,
   Bike,
   History,
+  Star,
 } from 'lucide-react';
 import {
   SidebarMenu,
@@ -29,6 +30,7 @@ const vendorNavItems = [
   { href: '/dashboard/vendor', label: 'Overview', icon: Home },
   { href: '/dashboard/vendor/orders', label: 'Orders', icon: ShoppingCart },
   { href: '/dashboard/vendor/products', label: 'Products', icon: Package },
+  { href: '/dashboard/vendor/reviews', label: 'Reviews', icon: Star },
 ];
 
 const customerNavItems = [

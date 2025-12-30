@@ -1,61 +1,120 @@
-{
-  "name": "nextn",
-  "version": "0.1.0",
-  "private": true,
-  "scripts": {
-    "dev": "next dev --turbopack -p 9002",
-    "build": "NODE_ENV=production next build",
-    "start": "next start",
-    "lint": "next lint",
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "@hookform/resolvers": "^4.1.3",
-    "@radix-ui/react-accordion": "^1.2.3",
-    "@radix-ui/react-alert-dialog": "^1.1.6",
-    "@radix-ui/react-avatar": "^1.1.3",
-    "@radix-ui/react-checkbox": "^1.1.4",
-    "@radix-ui/react-collapsible": "^1.1.11",
-    "@radix-ui/react-dialog": "^1.1.6",
-    "@radix-ui/react-dropdown-menu": "^2.1.6",
-    "@radix-ui/react-label": "^2.1.2",
-    "@radix-ui/react-menubar": "^1.1.6",
-    "@radix-ui/react-popover": "^1.1.6",
-    "@radix-ui/react-progress": "^1.1.2",
-    "@radix-ui/react-radio-group": "^1.2.3",
-    "@radix-ui/react-scroll-area": "^1.2.3",
-    "@radix-ui/react-select": "^2.1.6",
-    "@radix-ui/react-separator": "^1.1.2",
-    "@radix-ui/react-slider": "^1.2.3",
-    "@radix-ui/react-slot": "^1.2.3",
-    "@radix-ui/react-switch": "^1.1.3",
-    "@radix-ui/react-tabs": "^1.1.3",
-    "@radix-ui/react-toast": "^1.2.6",
-    "@radix-ui/react-tooltip": "^1.1.8",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "date-fns": "^3.6.0",
-    "embla-carousel-react": "^8.6.0",
-    "firebase": "^11.9.1",
-    "firebase-admin": "^12.4.0",
-    "lucide-react": "^0.475.0",
-    "next": "^16.1.1",
-    "patch-package": "^8.0.0",
-    "react": "^19.2.1",
-    "react-day-picker": "^9.11.3",
-    "react-dom": "^19.2.1",
-    "react-hook-form": "^7.54.2",
-    "recharts": "^2.15.1",
-    "tailwind-merge": "^3.0.1",
-    "tailwindcss-animate": "^1.0.7",
-    "zod": "^3.24.2"
-  },
-  "devDependencies": {
-    "@types/node": "^20",
-    "@types/react": "^19.2.1",
-    "@types/react-dom": "^19.2.1",
-    "postcss": "^8",
-    "tailwindcss": "^3.4.1",
-    "typescript": "^5"
-  }
+'use client';
+import {useState, useTransition} from 'react';
+import {Button} from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
+import {Sparkles, Lightbulb, TrendingUp, ThumbsUp, AlertTriangle, Loader2} from 'lucide-react';
+import { generateInsightsAction } from '@/app/dashboard/reviews/_actions';
+import type { VendorReviewInsightsOutput } from '@/ai/schemas/vendor-review-insights';
+
+type Review = {
+  text: string;
+  rating: number;
+};
+
+export function ReviewInsightsClient({reviews}: {reviews: Review[]}) {
+  const [isPending, startTransition] = useTransition();
+  const [insights, setInsights] = useState<VendorReviewInsightsOutput | null>(
+    null
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  const handleGenerateInsights = () => {
+    startTransition(async () => {
+      setError(null);
+      setInsights(null);
+
+      // Sanitize data: Only pass what the AI needs to the server action.
+      const sanitizedReviews = reviews.map(({text, rating}) => ({text, rating}));
+
+      const result = await generateInsightsAction({reviews: sanitizedReviews});
+
+      if (result.success) {
+        setInsights(result.data);
+      } else {
+        setError(result.error || 'An unknown error occurred.');
+      }
+    });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Sparkles className="text-primary" />
+          AI-Powered Review Insights
+        </CardTitle>
+        <CardDescription>
+          Click the button to generate an AI-powered summary of what your
+          customers are saying in their most recent reviews.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isPending ? (
+          <div className="flex items-center justify-center gap-2 text-muted-foreground">
+            <Loader2 className="animate-spin" />
+            <span>Generating insights...</span>
+          </div>
+        ) : !insights && (
+          <Button onClick={handleGenerateInsights} disabled={isPending}>
+            Generate AI Insights
+          </Button>
+        )}
+
+        {error && (
+            <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Error</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+            </Alert>
+        )}
+
+        {insights && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <ThumbsUp className="text-green-500" />
+                    What Customers Liked
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm text-muted-foreground">
+                  <p>{insights.positiveFeedback}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <TrendingUp className="text-blue-500" />
+                    Areas for Improvement
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm text-muted-foreground">
+                  <p>{insights.areasForImprovement}</p>
+                </CardContent>
+              </Card>
+            </div>
+             <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Lightbulb className="text-yellow-500" />
+                    Key Customer Theme
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm">
+                  <p className='font-semibold'>{insights.keyTheme}</p>
+                </CardContent>
+              </Card>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }

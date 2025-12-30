@@ -5,6 +5,7 @@ import { collection, query, orderBy, limit } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ReviewInsightsClient } from "@/components/review-insights-client";
 
 type Review = {
   id: string;
@@ -50,6 +51,10 @@ export default function ReviewsPage() {
               Here are your most recent customer reviews.
             </p>
         </div>
+
+      {reviews && reviews.length > 0 && (
+          <ReviewInsightsClient reviews={reviews} />
+      )}
       
       <Card>
         <CardHeader>
