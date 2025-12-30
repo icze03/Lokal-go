@@ -2,10 +2,16 @@
 
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
 import { collection, query, orderBy, limit } from "firebase/firestore";
-import { ReviewInsightsClient } from "@/components/review-insights-client";
 import { Loader2 } from "lucide-react";
-import type { VendorReviewInsightsInput } from "@/ai/schemas/vendor-review-insights";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+
+type Review = {
+  id: string;
+  text: string;
+  rating: number;
+  [key: string]: any;
+};
 
 export default function ReviewsPage() {
   const { user } = useUser();
@@ -16,11 +22,11 @@ export default function ReviewsPage() {
     return query(
       collection(firestore, `vendors/${user.uid}/reviews`),
       orderBy("createdAt", "desc"),
-      limit(10)
+      limit(20)
     );
   }, [user, firestore]);
 
-  const { data: reviews, isLoading } = useCollection<VendorReviewInsightsInput['reviews'][0]>(reviewsQuery);
+  const { data: reviews, isLoading } = useCollection<Review>(reviewsQuery);
 
   if (isLoading) {
     return (
@@ -30,28 +36,44 @@ export default function ReviewsPage() {
     );
   }
 
+  const getRatingBadge = (rating: number) => {
+    if (rating >= 4) return 'default';
+    if (rating >= 2) return 'secondary';
+    return 'destructive';
+  };
+
   return (
     <div className="space-y-6">
         <div className="space-y-1">
-            <h1 className="text-3xl font-bold font-headline">Review Insights</h1>
+            <h1 className="text-3xl font-bold font-headline">Customer Reviews</h1>
             <p className="text-muted-foreground">
-            Use AI to understand your customer feedback and improve your service.
+              Here are your most recent customer reviews.
             </p>
         </div>
       
-      {reviews && reviews.length > 0 ? (
-        <ReviewInsightsClient reviews={reviews} />
-      ) : (
-        <Card>
-            <CardHeader>
-                <CardTitle>No Reviews Yet</CardTitle>
-                <CardDescription>You haven't received any customer reviews yet. Once you do, you can analyze them here.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <p className="text-center text-muted-foreground">Check back after you've completed some orders!</p>
-            </CardContent>
-        </Card>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Feedback</CardTitle>
+          <CardDescription>A list of the latest reviews from your customers.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {reviews && reviews.length > 0 ? (
+            reviews.map((review, index) => (
+              <div key={review.id} className="p-4 border rounded-lg text-sm">
+                <div className="flex justify-between items-center mb-2">
+                  <p className="font-semibold">Reviewer #{index + 1}</p>
+                  <Badge variant={getRatingBadge(review.rating)}>
+                    {review.rating}/5 Stars
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground italic">"{review.text}"</p>
+              </div>
+            ))
+          ) : (
+             <p className="text-center text-muted-foreground py-8">You haven't received any customer reviews yet.</p>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
