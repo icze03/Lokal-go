@@ -162,6 +162,10 @@
           "type": "string",
           "description": "The ID of the vendor the order was placed with."
         },
+        "customerAddress": {
+            "type": "string",
+            "description": "The delivery address for the order."
+        },
         "total": {
           "type": "number",
           "description": "The total amount of the order."
@@ -175,9 +179,17 @@
           "type": "string",
           "format": "date-time",
           "description": "Timestamp when the order was created."
+        },
+        "noteToRider": {
+            "type": "string",
+            "description": "A special note from the customer to the delivery rider."
+        },
+        "landmark": {
+            "type": "string",
+            "description": "A nearby landmark to help the rider find the delivery location."
         }
       },
-      "required": ["id", "customerId", "vendorId", "total", "status", "createdAt"]
+      "required": ["id", "customerId", "vendorId", "total", "status", "createdAt", "customerAddress"]
     },
     "OrderItem": {
       "$schema": "http://json-schema.org/draft-07/schema#",

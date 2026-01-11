@@ -15,6 +15,8 @@ import { useRouter } from "next/navigation";
 import { collection, doc, getDoc, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { errorEmitter } from "@/firebase/error-emitter";
+import { Textarea } from "./ui/textarea";
+import { Label } from "./ui/label";
 
 export function CartSheet({ children }: { children: React.ReactNode }) {
   const { cart, removeItem, updateItemQuantity, clearCart } = useCart();
@@ -24,6 +26,8 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
+  const [noteToRider, setNoteToRider] = useState("");
+  const [landmark, setLandmark] = useState("");
   
   const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
@@ -66,6 +70,8 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             customerAddress: customerAddress,
             total: subtotal,
             status: 'new',
+            noteToRider: noteToRider,
+            landmark: landmark,
             createdAt: serverTimestamp(),
         };
         batch.set(customerOrderRef, orderData);
@@ -95,6 +101,8 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                 description: "Your order has been successfully placed.",
             });
             clearCart();
+            setNoteToRider("");
+            setLandmark("");
             setOpen(false);
             router.push('/dashboard/customer/orders'); // Redirect on success
             
@@ -137,7 +145,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
         ) : (
           <>
             <ScrollArea className="flex-1 -mx-6">
-                <div className="px-6">
+                <div className="px-6 divide-y divide-border">
                     {cart.map(item => (
                     <div key={item.id} className="flex items-center gap-4 py-4">
                         <Image
@@ -178,6 +186,27 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
                     ))}
                 </div>
             </ScrollArea>
+
+            <div className="px-1 space-y-4">
+                <div>
+                    <Label htmlFor="note-to-rider">Note to Rider</Label>
+                    <Textarea 
+                        id="note-to-rider"
+                        placeholder="e.g., Please ring the bell twice."
+                        value={noteToRider}
+                        onChange={(e) => setNoteToRider(e.target.value)}
+                    />
+                </div>
+                <div>
+                    <Label htmlFor="landmark">Landmark</Label>
+                    <Textarea 
+                        id="landmark"
+                        placeholder="e.g., Blue gate, across from the park."
+                        value={landmark}
+                        onChange={(e) => setLandmark(e.target.value)}
+                    />
+                </div>
+            </div>
 
             <SheetFooter className="mt-auto flex flex-col gap-4">
               <div className="flex flex-col gap-2">
