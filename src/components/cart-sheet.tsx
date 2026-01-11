@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { collection, doc, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
+import { collection, doc, getDoc, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { errorEmitter } from "@/firebase/error-emitter";
 
@@ -48,7 +48,12 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     
     startTransition(async () => {
         const vendorId = cart[0].vendorId;
-        const customerAddress = cart[0].customerAddress;
+
+        // Fetch the customer's document to get their address
+        const customerDocRef = doc(firestore, 'customers', user.uid);
+        const customerSnap = await getDoc(customerDocRef);
+        const customerData = customerSnap.data();
+        const customerAddress = customerData?.address || 'No address provided';
 
         const batch = writeBatch(firestore);
 
