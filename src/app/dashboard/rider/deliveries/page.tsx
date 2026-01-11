@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { collection, query, doc, updateDoc } from "firebase/firestore";
+import { collection, query, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
@@ -20,6 +20,7 @@ type Delivery = {
     customerId: string;
     total: number;
     status: string;
+    customerAddress: string;
 };
 
 export default function RiderDeliveriesPage() {
@@ -43,18 +44,18 @@ export default function RiderDeliveriesPage() {
         setUpdatingId(delivery.id);
 
         try {
-            // Because 'orders' is a sub-collection, we need to know the parent vendor and customer
-            // to update the status. This info is on the delivery object itself.
+            const batch = firestore.batch();
+            
             const vendorOrderRef = doc(firestore, 'vendors', delivery.vendorId, 'orders', delivery.id);
-            await updateDoc(vendorOrderRef, { status: 'completed' });
+            batch.update(vendorOrderRef, { status: 'completed' });
 
             const customerOrderRef = doc(firestore, 'customers', delivery.customerId, 'orders', delivery.id);
-            await updateDoc(customerOrderRef, { status: 'completed' });
+            batch.update(customerOrderRef, { status: 'completed' });
             
-            // We can also remove it from the rider's personal delivery list now
             const riderDeliveryRef = doc(firestore, `riderDeliveries/${user.uid}/orders`, delivery.id);
-            await updateDoc(riderDeliveryRef, { status: 'completed' });
+            batch.delete(riderDeliveryRef);
 
+            await batch.commit();
 
             toast({
                 title: "Delivery Complete!",
@@ -100,9 +101,9 @@ export default function RiderDeliveriesPage() {
                                     Total: <span className="font-bold">₱{delivery.total.toFixed(2)}</span>
                                 </CardDescription>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="space-y-2">
                                 <p className="text-sm">Status: <span className="font-medium capitalize text-primary">{delivery.status.replace('-', ' ')}</span></p>
-                                <p className="text-sm text-muted-foreground">Customer ID: ...{delivery.customerId.slice(-5)}</p>
+                                <p className="text-sm text-muted-foreground">Deliver to: <span className="font-medium text-foreground">{delivery.customerAddress}</span></p>
                             </CardContent>
                             <CardFooter>
                                 <Button 

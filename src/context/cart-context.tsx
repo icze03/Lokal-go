@@ -10,6 +10,7 @@ type CartItem = {
     price: number;
     imageUrl: string;
     quantity: number;
+    customerAddress: string;
 };
 
 type CartContextType = {

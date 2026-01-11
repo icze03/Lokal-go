@@ -48,6 +48,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     
     startTransition(async () => {
         const vendorId = cart[0].vendorId;
+        const customerAddress = cart[0].customerAddress;
 
         const batch = writeBatch(firestore);
 
@@ -57,6 +58,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             id: customerOrderRef.id,
             customerId: user.uid,
             vendorId: vendorId,
+            customerAddress: customerAddress,
             total: subtotal,
             status: 'new',
             createdAt: serverTimestamp(),

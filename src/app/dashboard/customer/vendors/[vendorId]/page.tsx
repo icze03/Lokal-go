@@ -1,6 +1,6 @@
 'use client';
 
-import { useCollection, useDoc, useFirestore, useMemoFirebase } from "@/firebase";
+import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from "@/firebase";
 import { collection, doc } from "firebase/firestore";
 import { Loader2, ShoppingCart } from "lucide-react";
 import Image from "next/image";
@@ -16,6 +16,13 @@ export default function VendorMenuPage() {
     const firestore = useFirestore();
     const { addItem, cart } = useCart();
     const { toast } = useToast();
+    const { user } = useUser();
+
+    const customerRef = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return doc(firestore, "customers", user.uid);
+    }, [firestore, user]);
+    const { data: customer } = useDoc(customerRef);
 
     const vendorRef = useMemoFirebase(() => {
         if (!firestore || !vendorId) return null;
@@ -40,7 +47,7 @@ export default function VendorMenuPage() {
             });
             return;
         }
-        addItem({ ...product, quantity: 1 });
+        addItem({ ...product, quantity: 1, customerAddress: customer?.address || '' });
         toast({
             title: "Added to cart",
             description: `"${product.name}" has been added to your cart.`,

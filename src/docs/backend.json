@@ -1,0 +1,351 @@
+{
+  "entities": {
+    "Customer": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Customer",
+      "type": "object",
+      "description": "Represents a customer using the LokalGo platform.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the customer."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "First name of the customer."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Last name of the customer."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the customer."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Phone number of the customer."
+        },
+        "address": {
+          "type": "string",
+          "description": "Primary address of the customer."
+        }
+      },
+      "required": ["id", "firstName", "lastName", "email"]
+    },
+    "Vendor": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Vendor",
+      "type": "object",
+      "description": "Represents a food vendor on the LokalGo platform.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the vendor."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the vendor's business."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the vendor."
+        },
+        "description": {
+          "type": "string",
+          "description": "A short description of the vendor's business."
+        },
+        "address": {
+          "type": "string",
+          "description": "Physical address of the vendor's business."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number for the vendor."
+        }
+      },
+      "required": ["id", "name", "email"]
+    },
+    "Rider": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Rider",
+      "type": "object",
+      "description": "Represents a delivery rider on the LokalGo platform.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the rider."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "First name of the rider."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Last name of the rider."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the rider."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Phone number of the rider."
+        },
+        "vehicleType": {
+          "type": "string",
+          "description": "Type of vehicle the rider uses for deliveries."
+        }
+      },
+      "required": ["id", "firstName", "lastName", "email", "vehicleType"]
+    },
+    "Product": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Product",
+      "type": "object",
+      "description": "Represents a food item sold by a vendor.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the product."
+        },
+        "vendorId": {
+          "type": "string",
+          "description": "The ID of the vendor who owns this product."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the product."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the product."
+        },
+        "price": {
+          "type": "number",
+          "description": "Price of the product."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL of an image for the product."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Archived"],
+          "description": "The current status of the product."
+        },
+        "stock": {
+          "type": "number",
+          "description": "Available stock for the product."
+        }
+      },
+      "required": ["id", "vendorId", "name", "price", "status"]
+    },
+    "Order": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Order",
+      "type": "object",
+      "description": "Represents an order placed by a customer.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the order."
+        },
+        "customerId": {
+          "type": "string",
+          "description": "The ID of the customer who placed the order."
+        },
+        "vendorId": {
+          "type": "string",
+          "description": "The ID of the vendor the order was placed with."
+        },
+        "customerAddress": {
+            "type": "string",
+            "description": "The delivery address for the order."
+        },
+        "total": {
+          "type": "number",
+          "description": "The total amount of the order."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "in-progress", "ready-for-pickup", "out-for-delivery", "completed", "cancelled"],
+          "description": "The current status of the order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the order was created."
+        }
+      },
+      "required": ["id", "customerId", "vendorId", "total", "status", "createdAt", "customerAddress"]
+    },
+    "OrderItem": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "OrderItem",
+      "type": "object",
+      "description": "Represents a single item within an order.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the order item."
+        },
+        "orderId": {
+          "type": "string",
+          "description": "The ID of the order this item belongs to."
+        },
+        "productId": {
+          "type": "string",
+          "description": "The ID of the product."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "The quantity of the product ordered."
+        },
+        "price": {
+          "type": "number",
+          "description": "The price of the product at the time of order."
+        }
+      },
+      "required": ["id", "orderId", "productId", "quantity", "price"]
+    },
+    "Review": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Review",
+      "type": "object",
+      "description": "Represents a review left by a customer for a vendor.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the review."
+        },
+        "customerId": {
+          "type": "string",
+          "description": "The ID of the customer who wrote the review."
+        },
+        "vendorId": {
+          "type": "string",
+          "description": "The ID of the vendor being reviewed."
+        },
+        "rating": {
+          "type": "number",
+          "description": "The star rating given by the customer (e.g., 1-5)."
+        },
+        "text": {
+          "type": "string",
+          "description": "The text content of the review."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the review was created."
+        }
+      },
+      "required": ["id", "customerId", "vendorId", "rating", "text", "createdAt"]
+    },
+    "Blog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Blog",
+      "type": "object",
+      "description": "Represents a blog post.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the blog post."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the blog post."
+        },
+        "content": {
+          "type": "string",
+          "description": "Content of the blog post in HTML or Markdown."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "The ID of the user who wrote the post."
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the post was published."
+        }
+      },
+      "required": ["id", "title", "content", "authorId", "publishedAt"]
+    }
+  },
+  "auth": {
+    "providers": ["email-password"]
+  },
+  "firestore": {
+    "/customers/{customerId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Stores individual customer profiles."
+    },
+    "/vendors/{vendorId}": {
+      "schema": {
+        "$ref": "#/entities/Vendor"
+      },
+      "description": "Stores individual vendor profiles."
+    },
+    "/riders/{riderId}": {
+      "schema": {
+        "$ref": "#/entities/Rider"
+      },
+      "description": "Stores individual rider profiles."
+    },
+    "/vendors/{vendorId}/products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/Product"
+      },
+      "description": "Sub-collection for a vendor's products."
+    },
+    "/customers/{customerId}/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "Sub-collection for a customer's orders."
+    },
+    "/vendors/{vendorId}/orders/{orderId}": {
+        "schema": {
+          "$ref": "#/entities/Order"
+        },
+        "description": "Sub-collection for a vendor's orders, allows vendors to query their own orders."
+    },
+    "/customers/{customerId}/orders/{orderId}/orderItems/{orderItemId}": {
+      "schema": {
+        "$ref": "#/entities/OrderItem"
+      },
+      "description": "The specific items within a customer's order."
+    },
+    "/vendors/{vendorId}/reviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/Review"
+      },
+      "description": "Publicly readable reviews for a vendor."
+    },
+    "/blog/{blogId}": {
+      "schema": {
+        "$ref": "#/entities/Blog"
+      },
+      "description": "Publicly readable blog posts."
+    },
+    "/availableOrders/{orderId}": {
+        "schema": {
+            "$ref": "#/entities/Order"
+        },
+        "description": "Stores orders that are ready for pickup by any rider."
+    },
+    "/riderDeliveries/{riderId}/orders/{orderId}": {
+        "schema": {
+            "$ref": "#/entities/Order"
+        },
+        "description": "Sub-collection for orders currently being delivered by a specific rider."
+    }
+  }
+}
