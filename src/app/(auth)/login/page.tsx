@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { signInWithEmailAndPassword } from "firebase/auth";
 
 import { Button } from "@/components/ui/button"
 import {
@@ -28,7 +29,6 @@ import { useAuth, useUser } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
-import { initiateEmailSignIn } from "@/firebase/non-blocking-login";
 
 
 const formSchema = z.object({
@@ -55,12 +55,16 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (user) {
-      router.push('/dashboard');
+      router.push('/dashboard/redirect');
     }
   }, [user, router]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    initiateEmailSignIn(auth, values.email, values.password, (error) => {
+    try {
+      await signInWithEmailAndPassword(auth, values.email, values.password);
+      // On success, the `useUser` hook will detect the change and the
+      // `useEffect` above will handle the redirection.
+    } catch (error: any) {
         let description = "An unexpected error occurred.";
         if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
           description = "Login failed. Please check your credentials or sign up if you do not have an account.";
@@ -70,7 +74,7 @@ export default function LoginPage() {
           title: "Login Failed",
           description,
         });
-    });
+    }
   }
 
   if (isUserLoading || user) {
