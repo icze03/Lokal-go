@@ -75,6 +75,36 @@ import { useMemo } from "react";
         )
     }
 
+    if (vendor && vendor.status === 'pending') {
+        return (
+            <div className="flex items-center justify-center h-full">
+                <Card className="max-w-lg text-center">
+                    <CardHeader>
+                        <CardTitle>Account Pending Approval</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p>Your vendor account is currently under review by our administrators. You will be able to access your dashboard once your account is approved. Thank you for your patience.</p>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
+
+    if (vendor && vendor.status === 'suspended') {
+        return (
+            <div className="flex items-center justify-center h-full">
+                 <Card className="max-w-lg text-center">
+                    <CardHeader>
+                        <CardTitle>Account Suspended</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p>Your vendor account has been suspended. Please contact support for more information.</p>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
+
     return (
       <div className="space-y-6">
         <h1 className="text-3xl font-bold font-headline">

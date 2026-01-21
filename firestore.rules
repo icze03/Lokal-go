@@ -15,6 +15,18 @@ service cloud.firestore {
     function isRider() {
       return exists(/databases/$(database)/documents/riders/$(request.auth.uid));
     }
+    function isApprovedRider() {
+      return isRider() && get(/databases/$(database)/documents/riders/$(request.auth.uid)).data.status == 'active';
+    }
+    function isVendor() {
+      return exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
+    }
+    function isApprovedVendor(vendorId) {
+       return isVendor() && get(/databases/$(database)/documents/vendors/$(vendorId)).data.status == 'active';
+    }
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
     function isExistingOwner(userId) {
       return isOwner(userId) && resource != null;
     }
@@ -44,31 +56,41 @@ service cloud.firestore {
     }
 
     // =========================
+    // ADMIN
+    // =========================
+     match /admins/{adminId} {
+      allow read, list, create, update, delete: if isAdmin();
+     }
+
+
+    // =========================
     // USER & VENDOR PROFILES
     // =========================
     match /customers/{customerId} {
-      allow get: if isOwner(customerId);
-      allow list: if false;
+      allow get: if isOwner(customerId) || isAdmin();
+      allow list: if isAdmin();
       allow create: if isOwner(customerId) && request.resource.data.id == customerId;
       allow update: if isExistingOwner(customerId) && isIdImmutable('id');
       allow delete: if isExistingOwner(customerId);
     }
 
     match /vendors/{vendorId} {
-      allow get, list: if isSignedIn();
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
       allow create: if isOwner(vendorId) && request.resource.data.id == vendorId;
-      allow update: if isExistingOwner(vendorId) && isIdImmutable('id');
-      allow delete: if isExistingOwner(vendorId);
+      allow update: if (isOwner(vendorId) && isIdImmutable('id')) || isAdmin();
+      allow delete: if isOwner(vendorId) || isAdmin();
 
         match /products/{productId} {
-          allow get, list: if isSignedIn();
-          allow create: if isOwner(vendorId) && request.resource.data.vendorId == vendorId;
-          allow update: if isOwner(vendorId) && isIdImmutable('vendorId');
-          allow delete: if isOwner(vendorId);
+          allow get: if isSignedIn();
+          allow list: if isSignedIn();
+          allow create: if isOwner(vendorId) && isApprovedVendor(vendorId) && request.resource.data.vendorId == vendorId;
+          allow update: if isOwner(vendorId) || isAdmin();
+          allow delete: if isOwner(vendorId) || isAdmin();
         }
         
         match /orders/{orderId} {
-            allow get, list: if isOwner(vendorId);
+            allow get, list: if isOwner(vendorId) || isAdmin();
             allow create: if isCreatingValidVendorOrder(vendorId);
             allow update: if isOwner(vendorId) || isRider();
             allow delete: if false;
@@ -83,21 +105,21 @@ service cloud.firestore {
     }
 
     match /riders/{riderId} {
-      allow get: if isOwner(riderId);
-      allow list: if false;
+      allow get: if isOwner(riderId) || isAdmin();
+      allow list: if isAdmin();
       allow create: if isOwner(riderId) && request.resource.data.id == riderId;
-      allow update: if isExistingOwner(riderId) && isIdImmutable('id');
-      allow delete: if isExistingOwner(riderId);
+      allow update: if (isOwner(riderId) && isIdImmutable('id')) || isAdmin();
+      allow delete: if isOwner(riderId) || isAdmin();
     }
     
     match /customers/{customerId}/orders/{orderId} {
-      allow get, list: if isOwner(customerId) || isOrderRider();
+      allow get, list: if isOwner(customerId) || isOrderRider() || isAdmin();
       allow create: if isCreatingValidCustomerOrder(customerId);
       allow update: if isOwner(customerId) || isRider() || isVendorForOrder();
       allow delete: if isOwner(customerId);
 
       match /orderItems/{orderItemId} {
-        allow get, list, create, update, delete: if isOwner(customerId);
+        allow get, list, create, update, delete: if isOwner(customerId) || isAdmin();
       }
     }
     
@@ -106,9 +128,9 @@ service cloud.firestore {
     // =========================
     
     match /availableOrders/{orderId} {
-        allow get, list: if isRider();
-        allow create: if isSignedIn(); // Allow vendors to create
-        allow update, delete: if isRider(); // Allow riders to accept/delete
+        allow get, list: if isApprovedRider() || isAdmin();
+        allow create: if isApprovedVendor(request.resource.data.vendorId);
+        allow update, delete: if isApprovedRider() || isAdmin();
     }
 
     match /riderDeliveries/{riderId}/orders/{orderId} {

@@ -14,6 +14,8 @@ import {
   Bike,
   History,
   Star,
+  ShieldCheck,
+  PackageCheck,
 } from 'lucide-react';
 import {
   SidebarMenu,
@@ -25,6 +27,11 @@ import { Logo } from './logo';
 import { useAuth, useUser } from '@/firebase';
 import { CartSheet } from '../cart-sheet';
 import { useCart } from '@/context/cart-context';
+
+const adminNavItems = [
+    { href: '/dashboard/admin', label: 'User Approvals', icon: ShieldCheck },
+    { href: '/dashboard/admin/products', label: 'Product Approvals', icon: PackageCheck },
+]
 
 const vendorNavItems = [
   { href: '/dashboard/vendor', label: 'Overview', icon: Home },
@@ -48,7 +55,7 @@ const riderNavItems = [
 const commonSettings = { href: '/dashboard/settings', label: 'Settings', icon: Settings };
 
 
-export function DashboardNav({ role }: { role: 'vendor' | 'customer' | 'rider' }) {
+export function DashboardNav({ role }: { role: 'vendor' | 'customer' | 'rider' | 'admin' }) {
   const pathname = usePathname();
   const auth = useAuth();
   const { user } = useUser();
@@ -57,6 +64,7 @@ export function DashboardNav({ role }: { role: 'vendor' | 'customer' | 'rider' }
   let navItems = vendorNavItems;
   if (role === 'customer') navItems = customerNavItems;
   if (role === 'rider') navItems = riderNavItems;
+  if (role === 'admin') navItems = adminNavItems;
   
   const dashboardHome = `/dashboard/${role}`;
 

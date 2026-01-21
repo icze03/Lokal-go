@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useParams } from "next/navigation";
 import { useCart } from "@/context/cart-context";
 import { useToast } from "@/hooks/use-toast";
+import { useMemo } from "react";
 
 export default function VendorMenuPage() {
     const params = useParams();
@@ -36,6 +37,10 @@ export default function VendorMenuPage() {
 
     const { data: vendor, isLoading: isVendorLoading } = useDoc(vendorRef);
     const { data: products, isLoading: areProductsLoading } = useCollection(productsQuery);
+
+    const activeProducts = useMemo(() => {
+        return products?.filter(p => p.status === 'Active');
+    }, [products]);
 
     const handleAddToCart = (product: any) => {
         // Prevent adding items from different vendors
@@ -73,9 +78,9 @@ export default function VendorMenuPage() {
             <h1 className="text-3xl font-bold font-headline">{vendor.name}'s Menu</h1>
             <p className="text-muted-foreground">{vendor.description}</p>
             
-            {products && products.length > 0 ? (
+            {activeProducts && activeProducts.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                    {products.map((product) => (
+                    {activeProducts.map((product) => (
                         <Card key={product.id} className="flex flex-col">
                             {product.imageUrl && (
                                 <div className="relative w-full aspect-square">

@@ -24,7 +24,7 @@ export default function RedirectPage() {
 
     const checkUserRole = async () => {
       const uid = user.uid;
-      const collections = ['vendors', 'customers', 'riders'];
+      const collections = ['admins', 'vendors', 'customers', 'riders'];
       
       for (const collectionName of collections) {
         setStatus(`Checking if you are a ${collectionName.slice(0, -1)}...`);

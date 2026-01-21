@@ -108,7 +108,7 @@ function AddProductDialog({ vendorId }: { vendorId: string }) {
             description: values.description,
             price: values.price,
             imageUrl: values.imageUrl,
-            status: 'Active',
+            status: 'pending',
             stock: 0, // Default stock to 0
         };
         addDocumentNonBlocking(productsRef, newProductData);
@@ -134,7 +134,7 @@ function AddProductDialog({ vendorId }: { vendorId: string }) {
                 <DialogHeader>
                     <DialogTitle>Add New Product</DialogTitle>
                     <DialogDescription>
-                        Fill in the details below to add a new product to your store.
+                        Fill in the details below to add a new product to your store. It will be sent for admin approval.
                     </DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
@@ -271,7 +271,8 @@ function EditProductDialog({ product, vendorId }: { product: any, vendorId: stri
 
     const onSubmit = (values: z.infer<typeof productSchema>) => {
         const productRef = doc(firestore, 'vendors', vendorId, 'products', product.id);
-        updateDocumentNonBlocking(productRef, values);
+        // When a product is edited, set its status back to 'pending' for re-approval
+        updateDocumentNonBlocking(productRef, {...values, status: 'pending'});
         setOpen(false);
     };
 
@@ -286,7 +287,7 @@ function EditProductDialog({ product, vendorId }: { product: any, vendorId: stri
                 <DialogHeader>
                     <DialogTitle>Edit Product</DialogTitle>
                     <DialogDescription>
-                        Update the details for your product.
+                        Update the details for your product. Changes will require re-approval from an admin.
                     </DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
@@ -397,6 +398,19 @@ export default function ProductsPage() {
 
     const { data: products, isLoading } = useCollection(productsQuery);
 
+    const getStatusBadgeVariant = (status: string) => {
+        switch (status) {
+            case 'Active':
+                return 'default';
+            case 'pending':
+                return 'secondary';
+            case 'Archived':
+                return 'destructive';
+            default:
+                return 'outline';
+        }
+    }
+
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
@@ -447,7 +461,7 @@ export default function ProductsPage() {
                                             </TableCell>
                                             <TableCell className="font-medium">{product.name}</TableCell>
                                             <TableCell>
-                                                <Badge variant={product.status === "Active" ? "default" : "secondary"}>
+                                                <Badge variant={getStatusBadgeVariant(product.status)}>
                                                     {product.status}
                                                 </Badge>
                                             </TableCell>

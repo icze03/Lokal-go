@@ -48,6 +48,8 @@ const vendorSchema = baseSchema.extend({
 const personSchema = baseSchema.extend({
   firstName: z.string().min(1, { message: "First name is required." }),
   lastName: z.string().min(1, { message: "Last name is required." }),
+  phone: z.string().min(1, { message: "Phone number is required." }),
+  address: z.string().min(1, { message: "Address is required." }),
 });
 
 const riderSchema = personSchema.extend({
@@ -68,7 +70,6 @@ export default function SignupPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
-  const [role, setRole] = useState<'vendor' | 'customer' | 'rider'>('vendor');
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -79,7 +80,9 @@ export default function SignupPage() {
       vendorName: "",
       firstName: "",
       lastName: "",
-      vehicleType: ""
+      vehicleType: "",
+      phone: "",
+      address: "",
     },
   });
 
@@ -99,7 +102,11 @@ export default function SignupPage() {
       const user = userCredential.user;
       
       if (user) {
-        if(values.role === 'vendor') {
+        if(values.email === 'admin@lokalgo.com') {
+            const adminRef = doc(firestore, "admins", user.uid);
+            const adminData = { id: user.uid, email: user.email };
+            setDocumentNonBlocking(adminRef, adminData, { merge: true });
+        } else if(values.role === 'vendor') {
             const vendorRef = doc(firestore, "vendors", user.uid);
             const vendorData = {
                 id: user.uid,
@@ -108,6 +115,7 @@ export default function SignupPage() {
                 description: "",
                 address: "",
                 phone: "",
+                status: 'pending',
             };
             setDocumentNonBlocking(vendorRef, vendorData, { merge: true });
         } else if (values.role === 'customer') {
@@ -117,8 +125,8 @@ export default function SignupPage() {
                 firstName: values.firstName,
                 lastName: values.lastName,
                 email: values.email,
-                phone: "",
-                address: "",
+                phone: values.phone,
+                address: values.address,
             };
             setDocumentNonBlocking(customerRef, customerData, { merge: true });
         } else if (values.role === 'rider') {
@@ -128,13 +136,17 @@ export default function SignupPage() {
                 firstName: values.firstName,
                 lastName: values.lastName,
                 email: values.email,
-                phone: "",
+                phone: values.phone,
                 vehicleType: values.vehicleType,
+                status: 'pending',
             };
             setDocumentNonBlocking(riderRef, riderData, { merge: true });
         }
       }
-      // The useUser hook will handle redirect on successful auth state change.
+      toast({
+        title: "Account Created!",
+        description: "You have been successfully signed up.",
+      });
     } catch (error: any) {
       console.error(error);
       let description = "An unexpected error occurred.";
@@ -253,6 +265,32 @@ export default function SignupPage() {
                       )}
                     />
                   </div>
+                  <FormField
+                      control={form.control}
+                      name="phone"
+                      render={({ field }) => (
+                        <FormItem className="grid gap-2">
+                          <FormLabel>Phone Number</FormLabel>
+                          <FormControl>
+                            <Input placeholder="(123) 456-7890" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                     <FormField
+                      control={form.control}
+                      name="address"
+                      render={({ field }) => (
+                        <FormItem className="grid gap-2">
+                          <FormLabel>Address</FormLabel>
+                          <FormControl>
+                            <Input placeholder="123 Main St, Anytown USA" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                 </>
               )}
                 

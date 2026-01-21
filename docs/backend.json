@@ -1,5 +1,25 @@
 {
   "entities": {
+    "Admin": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Admin",
+      "type": "object",
+      "description": "Represents an administrator on the LokalGo platform.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the admin."
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "email"
+      ]
+    },
     "Customer": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Customer",
@@ -32,7 +52,14 @@
           "description": "Primary address of the customer."
         }
       },
-      "required": ["id", "firstName", "lastName", "email"]
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email",
+        "phone",
+        "address"
+      ]
     },
     "Vendor": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -64,9 +91,22 @@
         "phone": {
           "type": "string",
           "description": "Contact phone number for the vendor."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "active",
+            "suspended"
+          ],
+          "description": "The approval status of the vendor."
         }
       },
-      "required": ["id", "name", "email"]
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
     },
     "Rider": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -98,9 +138,24 @@
         "vehicleType": {
           "type": "string",
           "description": "Type of vehicle the rider uses for deliveries."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "active",
+            "suspended"
+          ],
+          "description": "The approval status of the rider."
         }
       },
-      "required": ["id", "firstName", "lastName", "email", "vehicleType"]
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email",
+        "vehicleType"
+      ]
     },
     "Product": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -134,7 +189,11 @@
         },
         "status": {
           "type": "string",
-          "enum": ["Active", "Archived"],
+          "enum": [
+            "pending",
+            "Active",
+            "Archived"
+          ],
           "description": "The current status of the product."
         },
         "stock": {
@@ -142,7 +201,13 @@
           "description": "Available stock for the product."
         }
       },
-      "required": ["id", "vendorId", "name", "price", "status"]
+      "required": [
+        "id",
+        "vendorId",
+        "name",
+        "price",
+        "status"
+      ]
     },
     "Order": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -158,13 +223,21 @@
           "type": "string",
           "description": "The ID of the customer who placed the order."
         },
+        "customerName": {
+          "type": "string",
+          "description": "The name of the customer who placed the order."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "The phone number of the customer who placed the order."
+        },
         "vendorId": {
           "type": "string",
           "description": "The ID of the vendor the order was placed with."
         },
         "customerAddress": {
-            "type": "string",
-            "description": "The delivery address for the order."
+          "type": "string",
+          "description": "The delivery address for the order."
         },
         "total": {
           "type": "number",
@@ -172,7 +245,14 @@
         },
         "status": {
           "type": "string",
-          "enum": ["new", "in-progress", "ready-for-pickup", "out-for-delivery", "completed", "cancelled"],
+          "enum": [
+            "new",
+            "in-progress",
+            "ready-for-pickup",
+            "out-for-delivery",
+            "completed",
+            "cancelled"
+          ],
           "description": "The current status of the order."
         },
         "createdAt": {
@@ -181,15 +261,23 @@
           "description": "Timestamp when the order was created."
         },
         "noteToRider": {
-            "type": "string",
-            "description": "A special note from the customer to the delivery rider."
+          "type": "string",
+          "description": "A special note from the customer to the delivery rider."
         },
         "landmark": {
-            "type": "string",
-            "description": "A nearby landmark to help the rider find the delivery location."
+          "type": "string",
+          "description": "A nearby landmark to help the rider find the delivery location."
         }
       },
-      "required": ["id", "customerId", "vendorId", "total", "status", "createdAt", "customerAddress"]
+      "required": [
+        "id",
+        "customerId",
+        "vendorId",
+        "total",
+        "status",
+        "createdAt",
+        "customerAddress"
+      ]
     },
     "OrderItem": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -218,7 +306,13 @@
           "description": "The price of the product at the time of order."
         }
       },
-      "required": ["id", "orderId", "productId", "quantity", "price"]
+      "required": [
+        "id",
+        "orderId",
+        "productId",
+        "quantity",
+        "price"
+      ]
     },
     "Review": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -252,7 +346,14 @@
           "description": "Timestamp when the review was created."
         }
       },
-      "required": ["id", "customerId", "vendorId", "rating", "text", "createdAt"]
+      "required": [
+        "id",
+        "customerId",
+        "vendorId",
+        "rating",
+        "text",
+        "createdAt"
+      ]
     },
     "Blog": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -282,13 +383,27 @@
           "description": "Timestamp when the post was published."
         }
       },
-      "required": ["id", "title", "content", "authorId", "publishedAt"]
+      "required": [
+        "id",
+        "title",
+        "content",
+        "authorId",
+        "publishedAt"
+      ]
     }
   },
   "auth": {
-    "providers": ["email-password"]
+    "providers": [
+      "email-password"
+    ]
   },
   "firestore": {
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/Admin"
+      },
+      "description": "Stores individual admin user profiles."
+    },
     "/customers/{customerId}": {
       "schema": {
         "$ref": "#/entities/Customer"
@@ -320,10 +435,10 @@
       "description": "Sub-collection for a customer's orders."
     },
     "/vendors/{vendorId}/orders/{orderId}": {
-        "schema": {
-          "$ref": "#/entities/Order"
-        },
-        "description": "Sub-collection for a vendor's orders, allows vendors to query their own orders."
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "Sub-collection for a vendor's orders, allows vendors to query their own orders."
     },
     "/customers/{customerId}/orders/{orderId}/orderItems/{orderItemId}": {
       "schema": {
@@ -344,16 +459,16 @@
       "description": "Publicly readable blog posts."
     },
     "/availableOrders/{orderId}": {
-        "schema": {
-            "$ref": "#/entities/Order"
-        },
-        "description": "Stores orders that are ready for pickup by any rider."
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "Stores orders that are ready for pickup by any rider."
     },
     "/riderDeliveries/{riderId}/orders/{orderId}": {
-        "schema": {
-            "$ref": "#/entities/Order"
-        },
-        "description": "Sub-collection for orders currently being delivered by a specific rider."
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "Sub-collection for orders currently being delivered by a specific rider."
     }
   }
 }

@@ -37,14 +37,14 @@ export default function RiderDashboardPage() {
         return collection(firestore, "availableOrders");
     }, [firestore]);
 
-    const { data: orders, isLoading } = useCollection<Order>(availableOrdersQuery);
+    const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(availableOrdersQuery);
     
     const riderRef = useMemoFirebase(() => {
         if(!user || !firestore) return null;
         return doc(firestore, 'riders', user.uid);
     }, [user, firestore]);
 
-    const {data: rider} = useDoc(riderRef);
+    const {data: rider, isLoading: isRiderLoading} = useDoc(riderRef);
 
     const handleAcceptOrder = async (order: Order) => {
         if (!user || !firestore || !rider) return;
@@ -85,6 +85,8 @@ export default function RiderDashboardPage() {
         }
     };
 
+    const isLoading = areOrdersLoading || isRiderLoading;
+
     if (isLoading) {
         return (
             <div className="flex items-center justify-center h-full">
@@ -92,6 +94,37 @@ export default function RiderDashboardPage() {
             </div>
         )
     }
+
+    if (rider && rider.status === 'pending') {
+        return (
+            <div className="flex items-center justify-center h-full">
+                <Card className="max-w-lg text-center">
+                    <CardHeader>
+                        <CardTitle>Account Pending Approval</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p>Your rider account is currently under review by our administrators. We will notify you once your account has been approved. Thank you for your patience.</p>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
+
+    if (rider && rider.status === 'suspended') {
+        return (
+            <div className="flex items-center justify-center h-full">
+                <Card className="max-w-lg text-center">
+                    <CardHeader>
+                        <CardTitle>Account Suspended</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p>Your rider account has been suspended. Please contact support for more information.</p>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
+
 
     return (
         <div className="space-y-6">
