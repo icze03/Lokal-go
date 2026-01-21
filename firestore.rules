@@ -97,9 +97,9 @@ service cloud.firestore {
       allow delete: if isOwner(vendorId) || isAdmin();
 
         match /products/{productId} {
-          // Allow any signed-in user to view a product (get).
-          // List operations for specific vendors are handled by `allow list: if isSignedIn()` on the parent collection.
-          // Collection group list operations for admins are handled by the dedicated rule at the top level.
+          // Allow the owning vendor to list their own products.
+          // Allow any signed-in user to view a single product (get).
+          allow list: if isOwner(vendorId);
           allow get: if isSignedIn();
 
           // Allow the owning vendor to create their own products, and admins to manage them.
