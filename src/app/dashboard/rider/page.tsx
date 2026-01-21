@@ -31,14 +31,6 @@ export default function RiderDashboardPage() {
     const { toast } = useToast();
     const [acceptingId, setAcceptingId] = useState<string | null>(null);
 
-    const availableOrdersQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        // This query is now secure because it targets a dedicated 'availableOrders' collection.
-        return collection(firestore, "availableOrders");
-    }, [firestore]);
-
-    const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(availableOrdersQuery);
-    
     const riderRef = useMemoFirebase(() => {
         if(!user || !firestore) return null;
         return doc(firestore, 'riders', user.uid);
@@ -46,6 +38,14 @@ export default function RiderDashboardPage() {
 
     const {data: rider, isLoading: isRiderLoading} = useDoc(riderRef);
 
+    const availableOrdersQuery = useMemoFirebase(() => {
+        // Only fetch available orders if the rider is loaded and their status is 'active'.
+        if (!firestore || !rider || rider.status !== 'active') return null;
+        return collection(firestore, "availableOrders");
+    }, [firestore, rider]);
+
+    const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(availableOrdersQuery);
+    
     const handleAcceptOrder = async (order: Order) => {
         if (!user || !firestore || !rider) return;
         setAcceptingId(order.id);
