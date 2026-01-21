@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import Image from "next/image";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 
 type ProductApproval = {
     id: string;
@@ -24,12 +24,21 @@ export default function AdminProductApprovalsPage() {
     const { toast } = useToast();
     const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-    const pendingProductsQuery = useMemoFirebase(() => {
+    const allProductsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collectionGroup(firestore, 'products'), where('status', '==', 'pending'));
+        // Query the entire 'products' collection group without a 'where' clause
+        // to avoid the need for a composite index.
+        return query(collectionGroup(firestore, 'products'));
     }, [firestore]);
 
-    const { data: products, isLoading, error } = useCollection<ProductApproval>(pendingProductsQuery);
+    // This hook fetches all products.
+    const { data: allProducts, isLoading, error } = useCollection<ProductApproval>(allProductsQuery);
+
+    // Filter the products on the client-side to get only the pending ones.
+    const products = useMemo(() => {
+        if (!allProducts) return null;
+        return allProducts.filter(p => p.status === 'pending');
+    }, [allProducts]);
 
     const handleUpdateStatus = async (product: ProductApproval, newStatus: 'Active' | 'Archived') => {
         if (!firestore) return;
