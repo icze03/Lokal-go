@@ -60,7 +60,7 @@ service cloud.firestore {
     // =========================
      match /admins/{adminId} {
       allow read, list, update, delete: if isAdmin();
-      allow create: if (isOwner(adminId) && request.resource.data.email == 'admin@lokalgo.com') || isAdmin();
+      allow create: if (isOwner(adminId) && request.resource.data.email == 'superadmin@lokalgo.com') || isAdmin();
      }
 
 

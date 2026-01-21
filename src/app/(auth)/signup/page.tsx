@@ -102,7 +102,7 @@ export default function SignupPage() {
       const user = userCredential.user;
       
       if (user) {
-        if(values.email === 'admin@lokalgo.com') {
+        if(values.email === 'superadmin@lokalgo.com') {
             const adminRef = doc(firestore, "admins", user.uid);
             const adminData = { id: user.uid, email: user.email };
             setDocumentNonBlocking(adminRef, adminData, { merge: true });
