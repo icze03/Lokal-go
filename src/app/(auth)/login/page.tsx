@@ -63,7 +63,7 @@ export default function LoginPage() {
     initiateEmailSignIn(auth, values.email, values.password, (error) => {
         let description = "An unexpected error occurred.";
         if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-          description = "Invalid email or password. Please try again.";
+          description = "Login failed. Please check your credentials or sign up if you do not have an account.";
         }
         toast({
           variant: "destructive",
