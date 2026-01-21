@@ -103,7 +103,7 @@ service cloud.firestore {
           allow get: if isSignedIn();
 
           // Allow the owning vendor to create their own products, and admins to manage them.
-          allow create: if isOwner(vendorId) && isApprovedVendor(vendorId) && request.resource.data.vendorId == vendorId;
+          allow create: if isOwner(vendorId) && request.resource.data.vendorId == vendorId;
           allow update: if isOwner(vendorId) || isAdmin();
           allow delete: if isOwner(vendorId) || isAdmin();
         }
