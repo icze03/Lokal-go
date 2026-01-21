@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
-import { doc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button"
 import {
@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input"
 import { Logo } from "@/components/layout/logo"
-import { useAuth, useFirestore, useUser, setDocumentNonBlocking } from "@/firebase";
+import { useAuth, useFirestore, useUser } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
@@ -80,10 +80,10 @@ export default function LoginPage() {
           const userCredential = await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
           const adminUser = userCredential.user;
 
-          // Create the admin document in Firestore
+          // Create the admin document in Firestore and wait for it to complete
           const adminRef = doc(firestore, "admins", adminUser.uid);
           const adminData = { id: adminUser.uid, email: adminUser.email };
-          setDocumentNonBlocking(adminRef, adminData, { merge: true });
+          await setDoc(adminRef, adminData, { merge: true });
           
           toast({
             title: "Admin Account Created",
