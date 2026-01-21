@@ -54,12 +54,29 @@ const riderNavItems = [
 
 const commonSettings = { href: '/dashboard/settings', label: 'Settings', icon: Settings };
 
+// This new component encapsulates the cart logic, so the useCart() hook is only called when needed.
+const CustomerCartMenuItem = () => {
+    const { cart } = useCart();
+
+    return (
+        <SidebarMenuItem>
+            <CartSheet>
+                <SidebarMenuButton tooltip="View Cart">
+                    <ShoppingCart />
+                    <span>View Cart</span>
+                    {cart.length > 0 && <SidebarMenuBadge>{cart.length}</SidebarMenuBadge>}
+                </SidebarMenuButton>
+            </CartSheet>
+        </SidebarMenuItem>
+    );
+};
+
 
 export function DashboardNav({ role }: { role: 'vendor' | 'customer' | 'rider' | 'admin' }) {
   const pathname = usePathname();
   const auth = useAuth();
   const { user } = useUser();
-  const { cart } = useCart();
+  // The useCart() hook is now inside CustomerCartMenuItem and only called for customers.
 
   let navItems = vendorNavItems;
   if (role === 'customer') navItems = customerNavItems;
@@ -95,15 +112,7 @@ export function DashboardNav({ role }: { role: 'vendor' | 'customer' | 'rider' |
           </SidebarMenuItem>
         ))}
          {role === 'customer' && (
-            <SidebarMenuItem>
-                <CartSheet>
-                    <SidebarMenuButton tooltip="View Cart">
-                        <ShoppingCart />
-                        <span>View Cart</span>
-                        {cart.length > 0 && <SidebarMenuBadge>{cart.length}</SidebarMenuBadge>}
-                    </SidebarMenuButton>
-                </CartSheet>
-            </SidebarMenuItem>
+            <CustomerCartMenuItem />
         )}
       </SidebarMenu>
 
