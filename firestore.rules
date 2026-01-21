@@ -56,6 +56,16 @@ service cloud.firestore {
     }
 
     // =========================
+    // COLLECTION GROUP QUERIES
+    // =========================
+    match /{path=**}/products/{productId} {
+      // Admins can perform collection group queries on all products to find pending ones.
+      // A 'list' permission is required for collection group queries.
+      allow list: if isAdmin();
+    }
+
+
+    // =========================
     // ADMIN
     // =========================
      match /admins/{adminId} {
@@ -87,9 +97,11 @@ service cloud.firestore {
       allow delete: if isOwner(vendorId) || isAdmin();
 
         match /products/{productId} {
+          // Allow any signed-in user to view a product (get) or a vendor's menu (list).
           allow get: if isSignedIn();
-          // Only admins can perform a collectionGroup query on all products
-          allow list: if isAdmin();
+          allow list: if isSignedIn();
+
+          // Allow the owning vendor to create their own products, and admins to manage them.
           allow create: if isOwner(vendorId) && isApprovedVendor(vendorId) && request.resource.data.vendorId == vendorId;
           allow update: if isOwner(vendorId) || isAdmin();
           allow delete: if isOwner(vendorId) || isAdmin();
