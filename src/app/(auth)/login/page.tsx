@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
+import { doc } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button"
 import {
@@ -25,7 +26,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input"
 import { Logo } from "@/components/layout/logo"
-import { useAuth, useUser } from "@/firebase";
+import { useAuth, useFirestore, useUser, setDocumentNonBlocking } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
@@ -36,9 +37,13 @@ const formSchema = z.object({
   password: z.string().min(1, { message: "Password is required." }),
 });
 
+const ADMIN_EMAIL = 'superadmin@lokalgo.com';
+const ADMIN_PASSWORD = 'superadmin1234';
+
 
 export default function LoginPage() {
   const auth = useAuth();
+  const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
@@ -62,9 +67,40 @@ export default function LoginPage() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
-      // On success, the `useUser` hook will detect the change and the
-      // `useEffect` above will handle the redirection.
+      // On success, redirection is handled by useEffect
     } catch (error: any) {
+      // Check if this is a first-time login attempt for the admin
+      if (
+        values.email === ADMIN_EMAIL &&
+        values.password === ADMIN_PASSWORD &&
+        (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential')
+      ) {
+        try {
+          // Attempt to create the admin user
+          const userCredential = await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD);
+          const adminUser = userCredential.user;
+
+          // Create the admin document in Firestore
+          const adminRef = doc(firestore, "admins", adminUser.uid);
+          const adminData = { id: adminUser.uid, email: adminUser.email };
+          setDocumentNonBlocking(adminRef, adminData, { merge: true });
+          
+          toast({
+            title: "Admin Account Created",
+            description: "Welcome! Your admin account has been set up.",
+          });
+          // The onAuthStateChanged listener will now pick up the new user and redirect.
+
+        } catch (creationError: any) {
+          // This might happen if the user exists but the password was wrong.
+          toast({
+            variant: "destructive",
+            title: "Admin Setup Failed",
+            description: creationError.message || "Could not create the admin account.",
+          });
+        }
+      } else {
+        // Handle regular login failures
         let description = "An unexpected error occurred.";
         if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
           description = "Login failed. Please check your credentials or sign up if you do not have an account.";
@@ -74,6 +110,7 @@ export default function LoginPage() {
           title: "Login Failed",
           description,
         });
+      }
     }
   }
 
