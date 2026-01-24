@@ -9,7 +9,7 @@ import {
   } from "@/components/ui/card"
   import { Loader2, ShoppingCart } from "lucide-react"
   import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-  import { collection, doc, query, orderBy, limit, getDocs, getDoc } from "firebase/firestore";
+  import { collection, doc, query, orderBy, limit, getDocs, where, getDoc } from "firebase/firestore";
   import { Button } from "@/components/ui/button";
   import Link from "next/link";
   import Image from "next/image";
@@ -47,19 +47,39 @@ import {
     const { data: customer, isLoading: isCustomerLoading } = useDoc(customerRef);
     const { data: vendors, isLoading: isVendorsLoading } = useCollection(vendorsQuery);
 
-    // New state for recommendations
-    const [recommendations, setRecommendations] = useState<Product[] | null>(null);
-    const [recTitle, setRecTitle] = useState("Recommended For You");
+    // State for different recommendation types
+    const [lastOrderItems, setLastOrderItems] = useState<Product[] | null>(null);
+    const [popularItems, setPopularItems] = useState<Product[] | null>(null);
     const [loadingRecs, setLoadingRecs] = useState(true);
 
-    // Effect to fetch recommendations
+    // Effect to fetch all recommendations
     useEffect(() => {
       if (!user || !firestore) return;
   
-      const fetchRecommendations = async () => {
+      const fetchAllRecommendations = async () => {
           setLoadingRecs(true);
   
-          // 1. Get the most recent order to base recommendations on
+          // 1. Fetch popular items for everyone
+          const popularProducts: Product[] = [];
+          const popularVendorsQuery = query(collection(firestore, "vendors"), limit(4));
+          const vendorsSnapshot = await getDocs(popularVendorsQuery);
+          
+          for (const vendorDoc of vendorsSnapshot.docs) {
+              const productsQuery = query(
+                  collection(firestore, `vendors/${vendorDoc.id}/products`),
+                  where('status', '==', 'Active'),
+                  limit(1)
+              );
+              const productsSnapshot = await getDocs(productsQuery);
+              productsSnapshot.forEach(productDoc => {
+                  if(popularProducts.length < 4) {
+                      popularProducts.push({ id: productDoc.id, ...productDoc.data() } as Product);
+                  }
+              });
+          }
+          setPopularItems(popularProducts);
+
+          // 2. Fetch items from the most recent order for returning users
           const recentOrderQuery = query(
               collection(firestore, `customers/${user.uid}/orders`),
               orderBy('createdAt', 'desc'),
@@ -67,28 +87,7 @@ import {
           );
           const orderSnapshot = await getDocs(recentOrderQuery);
   
-          if (orderSnapshot.empty) {
-              // Handle new users: Fetch some "popular" items as recommendations
-              setRecTitle("Popular on LokalGo");
-              const popularProducts: Product[] = [];
-              const vendorsQuery = query(collection(firestore, "vendors"), limit(3));
-              const vendorsSnapshot = await getDocs(vendorsQuery);
-              
-              for (const vendorDoc of vendorsSnapshot.docs) {
-                  const productsQuery = query(
-                      collection(firestore, `vendors/${vendorDoc.id}/products`),
-                      where('status', '==', 'Active'),
-                      limit(2)
-                  );
-                  const productsSnapshot = await getDocs(productsQuery);
-                  productsSnapshot.forEach(productDoc => {
-                      popularProducts.push({ id: productDoc.id, ...productDoc.data() } as Product);
-                  });
-              }
-              setRecommendations(popularProducts.slice(0, 4));
-          } else {
-              // Handle existing users: Fetch items from their last order
-              setRecTitle("Based on Your Last Order");
+          if (!orderSnapshot.empty) {
               const lastOrder = orderSnapshot.docs[0];
               const itemsQuery = query(collection(lastOrder.ref, 'orderItems'));
               const itemsSnapshot = await getDocs(itemsQuery);
@@ -96,19 +95,19 @@ import {
               const productDetails: Product[] = [];
               for (const itemDoc of itemsSnapshot.docs) {
                   const itemData = itemDoc.data();
-                  // We need full product details to be able to add it to the cart
                   const productRef = doc(firestore, `vendors/${lastOrder.data().vendorId}/products/${itemData.productId}`);
                   const productSnap = await getDoc(productRef);
                   if (productSnap.exists()) {
                       productDetails.push({ id: productSnap.id, ...productSnap.data() } as Product);
                   }
               }
-              setRecommendations(productDetails);
+              setLastOrderItems(productDetails);
           }
+          
           setLoadingRecs(false);
       };
   
-      fetchRecommendations();
+      fetchAllRecommendations();
   }, [user, firestore]);
 
     const handleAddToCart = (product: Product) => {
@@ -129,7 +128,7 @@ import {
 
     const isLoading = isCustomerLoading || isVendorsLoading;
 
-    if (isLoading && !recommendations) {
+    if (isLoading && loadingRecs) {
         return (
             <div className="flex items-center justify-center h-full">
                 <Loader2 className="h-8 w-8 animate-spin" />
@@ -143,15 +142,53 @@ import {
             {customer ? `Welcome, ${customer.firstName}!` : "Customer Dashboard"}
         </h1>
         
-        {/* New Recommendations Section */}
+        {/* Personalized Recommendations Section */}
+        {loadingRecs === false && lastOrderItems && lastOrderItems.length > 0 && (
+             <Card>
+                <CardHeader>
+                    <CardTitle>Based on Your Last Order</CardTitle>
+                    <CardDescription>
+                    Quickly re-order items from your previous purchase.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {lastOrderItems.map((product) => (
+                        <Card key={product.id} className="flex flex-col">
+                            <div className="relative w-full aspect-square">
+                                <Image
+                                    src={product.imageUrl}
+                                    alt={product.name}
+                                    fill
+                                    className="object-cover rounded-t-lg"
+                                    data-ai-hint="food item"
+                                />
+                            </div>
+                            <CardHeader>
+                                <CardTitle>{product.name}</CardTitle>
+                            </CardHeader>
+                            <CardContent className="flex-grow">
+                                <p className="text-lg font-semibold">₱{product.price.toFixed(2)}</p>
+                            </CardContent>
+                            <CardFooter>
+                                <Button className="w-full" onClick={() => handleAddToCart(product)}>
+                                    <ShoppingCart className="mr-2 h-4 w-4" />
+                                    Add to Cart
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    ))}
+                    </div>
+                </CardContent>
+            </Card>
+        )}
+
+        {/* Popular Items Section */}
         <Card>
             <CardHeader>
-                <CardTitle>{recTitle}</CardTitle>
+                <CardTitle>Popular on LokalGo</CardTitle>
                 <CardDescription>
-                  {recTitle === "Popular on LokalGo" 
-                    ? "Check out some of the top-rated items on our platform."
-                    : "Quickly re-order items from your previous purchase."
-                  }
+                    Check out some of the top-rated items on our platform.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -159,24 +196,21 @@ import {
                  <div className="flex items-center justify-center h-40">
                     <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                 </div>
-              ) : recommendations && recommendations.length > 0 ? (
+              ) : popularItems && popularItems.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                  {recommendations.map((product) => (
+                  {popularItems.map((product) => (
                     <Card key={product.id} className="flex flex-col">
-                      {product.imageUrl && (
-                          <div className="relative w-full aspect-square">
-                              <Image
-                                  src={product.imageUrl}
-                                  alt={product.name}
-                                  fill
-                                  className="object-cover rounded-t-lg"
-                                  data-ai-hint="food item"
-                              />
-                          </div>
-                      )}
+                      <div className="relative w-full aspect-square">
+                          <Image
+                              src={product.imageUrl}
+                              alt={product.name}
+                              fill
+                              className="object-cover rounded-t-lg"
+                              data-ai-hint="food item"
+                          />
+                      </div>
                       <CardHeader>
                           <CardTitle>{product.name}</CardTitle>
-                          <CardDescription>{product.description}</CardDescription>
                       </CardHeader>
                       <CardContent className="flex-grow">
                           <p className="text-lg font-semibold">₱{product.price.toFixed(2)}</p>
@@ -191,12 +225,12 @@ import {
                   ))}
                 </div>
               ) : (
-                <p className="text-muted-foreground text-center py-8">No recommendations to show right now.</p>
+                <p className="text-muted-foreground text-center py-8">No popular items to show right now.</p>
               )}
             </CardContent>
         </Card>
 
-        {/* Existing Browse Vendors Section */}
+        {/* Browse Vendors Section */}
         <Card>
             <CardHeader>
                 <CardTitle>Start a New Order</CardTitle>
@@ -232,3 +266,4 @@ import {
       </div>
     )
   }
+    
