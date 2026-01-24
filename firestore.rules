@@ -92,17 +92,16 @@ service cloud.firestore {
     match /vendors/{vendorId} {
       allow get: if isSignedIn();
       allow list: if isSignedIn();
-      allow create: if isOwner(vendorId) && request.resource.data.id == vendorId;
+      allow create: if isOwner(vendorId) && request.resource.data.id == vendorId && request.resource.data.status == 'pending';
       allow update: if (isOwner(vendorId) && isIdImmutable('id')) || isAdmin();
       allow delete: if isOwner(vendorId) || isAdmin();
 
         match /products/{productId} {
+          // Allow any signed-in user to view products to browse menus.
           // Allow the owning vendor to list their own products.
-          // Allow any signed-in user to view a single product (get).
-          allow list: if isOwner(vendorId);
-          allow get: if isSignedIn();
-
-          // Allow the owning vendor to create their own products, and admins to manage them.
+          allow get, list: if isSignedIn();
+          
+          // Allow the owning vendor to create their own products.
           allow create: if isOwner(vendorId) && request.resource.data.vendorId == vendorId;
           allow update: if isOwner(vendorId) || isAdmin();
           allow delete: if isOwner(vendorId) || isAdmin();
