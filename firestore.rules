@@ -63,6 +63,11 @@ service cloud.firestore {
       // The 'read' permission includes 'get' and 'list'.
       allow read: if isAdmin();
     }
+    
+    match /{path=**}/orders/{orderId} {
+        // Admins can read all orders from any path for analytics purposes.
+        allow read: if isAdmin();
+    }
 
 
     // =========================
@@ -98,10 +103,10 @@ service cloud.firestore {
 
         match /products/{productId} {
           // Allow any signed-in user to view products to browse menus.
-          // Allow the owning vendor to list their own products.
           allow get, list: if isSignedIn();
           
-          // Allow the owning vendor to create their own products.
+          // Allow the owning vendor to create/update/delete their own products.
+          // The product's vendorId must match the vendor in the path.
           allow create: if isOwner(vendorId) && request.resource.data.vendorId == vendorId;
           allow update: if isOwner(vendorId) || isAdmin();
           allow delete: if isOwner(vendorId) || isAdmin();

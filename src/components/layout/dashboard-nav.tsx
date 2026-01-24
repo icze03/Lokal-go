@@ -16,6 +16,7 @@ import {
   Star,
   ShieldCheck,
   PackageCheck,
+  BarChart2,
 } from 'lucide-react';
 import {
   SidebarMenu,
@@ -31,6 +32,7 @@ import { useCart } from '@/context/cart-context';
 const adminNavItems = [
     { href: '/dashboard/admin', label: 'User Approvals', icon: ShieldCheck },
     { href: '/dashboard/admin/products', label: 'Product Approvals', icon: PackageCheck },
+    { href: '/dashboard/admin/analytics', label: 'Vendor Analytics', icon: BarChart2 },
 ]
 
 const vendorNavItems = [
