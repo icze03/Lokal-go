@@ -9,7 +9,7 @@ import {
   } from "@/components/ui/card"
   import { Loader2, ShoppingCart } from "lucide-react"
   import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-  import { collection, doc, query, orderBy, limit, where, getDocs } from "firebase/firestore";
+  import { collection, doc, query, orderBy, limit, getDocs, getDoc } from "firebase/firestore";
   import { Button } from "@/components/ui/button";
   import Link from "next/link";
   import Image from "next/image";
