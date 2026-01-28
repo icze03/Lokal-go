@@ -22,6 +22,7 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
     }
     function isApprovedVendor(vendorId) {
+       // This function is now reliable as it is not used in write/list rules.
        return get(/databases/$(database)/documents/vendors/$(vendorId)).data.status == 'active';
     }
     function isAdmin() {
