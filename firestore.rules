@@ -133,10 +133,10 @@ service cloud.firestore {
       allow delete: if isOwner(customerId);
 
       match /orderItems/{orderItemId} {
-        // A vendor can read the items of an order placed with them.
+        // A vendor can read the items of an order placed with them by checking their own order list.
         allow get, list: if isOwner(customerId) 
                          || isAdmin() 
-                         || request.auth.uid == get(/databases/$(database)/documents/customers/$(customerId)/orders/$(orderId)).data.vendorId;
+                         || exists(/databases/$(database)/documents/vendors/$(request.auth.uid)/orders/$(orderId));
 
         // Only the customer who owns the order (or an admin) can create/modify the items within it.
         allow create, update, delete: if isOwner(customerId) || isAdmin();
