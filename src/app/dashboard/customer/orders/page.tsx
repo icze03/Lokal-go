@@ -50,6 +50,8 @@ export default function CustomerOrdersPage() {
                 <TableRow>
                   <TableHead>Order ID</TableHead>
                   <TableHead>Date</TableHead>
+                  <TableHead>Vendor</TableHead>
+                  <TableHead>Items</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Total</TableHead>
                   <TableHead>
@@ -63,6 +65,19 @@ export default function CustomerOrdersPage() {
                     <TableRow key={order.id}>
                       <TableCell className="font-medium">#{order.id.substring(0, 7)}</TableCell>
                       <TableCell>{new Date(order.createdAt.seconds * 1000).toLocaleDateString()}</TableCell>
+                      <TableCell>{order.vendorName || `Vendor #${order.vendorId.substring(0,5)}`}</TableCell>
+                      <TableCell>
+                        {order.itemsSummary && order.itemsSummary.length > 0 ? (
+                            <div className="text-xs text-muted-foreground">
+                                <span>{order.itemsSummary[0].quantity}x {order.itemsSummary[0].name}</span>
+                                {order.itemsSummary.length > 1 && (
+                                    <span className="font-medium"> +{order.itemsSummary.length - 1} more</span>
+                                )}
+                            </div>
+                        ) : (
+                            <span className="text-xs text-muted-foreground">N/A</span>
+                        )}
+                      </TableCell>
                       <TableCell>
                         <StatusBadge status={order.status} />
                       </TableCell>
@@ -78,7 +93,7 @@ export default function CustomerOrdersPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
+                    <TableCell colSpan={7} className="h-24 text-center">
                       You haven't placed any orders yet.
                     </TableCell>
                   </TableRow>

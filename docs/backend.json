@@ -227,13 +227,13 @@
           "type": "string",
           "description": "The name of the customer who placed the order."
         },
-        "customerPhone": {
-          "type": "string",
-          "description": "The phone number of the customer who placed the order."
-        },
         "vendorId": {
           "type": "string",
           "description": "The ID of the vendor the order was placed with."
+        },
+        "vendorName": {
+          "type": "string",
+          "description": "The name of the vendor the order was placed with."
         },
         "customerAddress": {
           "type": "string",
@@ -267,6 +267,25 @@
         "landmark": {
           "type": "string",
           "description": "A nearby landmark to help the rider find the delivery location."
+        },
+        "itemsSummary": {
+          "type": "array",
+          "description": "A summary of items in the order for quick display.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "name",
+              "quantity"
+            ]
+          }
         }
       },
       "required": [

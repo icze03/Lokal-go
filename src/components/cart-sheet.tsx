@@ -53,6 +53,11 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     startTransition(async () => {
         const vendorId = cart[0].vendorId;
 
+        // Fetch vendor data to get the name
+        const vendorDocRef = doc(firestore, 'vendors', vendorId);
+        const vendorSnap = await getDoc(vendorDocRef);
+        const vendorName = vendorSnap.data()?.name || `Vendor #${vendorId.substring(0,5)}`;
+
         // Fetch the customer's document to get their address and name
         const customerDocRef = doc(firestore, 'customers', user.uid);
         const customerSnap = await getDoc(customerDocRef);
@@ -75,6 +80,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             customerId: user.uid,
             customerName: customerName,
             vendorId: vendorId,
+            vendorName: vendorName,
             customerAddress: customerAddress,
             total: subtotal,
             status: 'new',
