@@ -59,13 +59,10 @@ service cloud.firestore {
     // COLLECTION GROUP QUERIES
     // =========================
     match /{path=**}/products/{productId} {
-      // Admins can perform collection group queries on all products to find pending ones.
-      // The 'read' permission includes 'get' and 'list'.
       allow read: if isAdmin();
     }
     
     match /{path=**}/orders/{orderId} {
-        // Admins can read all orders from any path for analytics purposes.
         allow read: if isAdmin();
     }
 
@@ -74,11 +71,8 @@ service cloud.firestore {
     // ADMIN
     // =========================
      match /admins/{adminId} {
-      // Allow an admin to read their own document to verify their role, and allow other admins to manage them.
       allow get: if isOwner(adminId) || isAdmin();
-      // Only admins can list all admin accounts.
       allow list, update, delete: if isAdmin();
-      // Allow the first admin to be created, or allow other admins to create new ones.
       allow create: if (isOwner(adminId) && request.resource.data.email == 'superadmin@lokalgo.com') || isAdmin();
      }
 
@@ -102,11 +96,8 @@ service cloud.firestore {
       allow delete: if isOwner(vendorId) || isAdmin();
 
         match /products/{productId} {
-          // Allow any signed-in user to view products to browse menus.
           allow get, list: if isSignedIn();
           
-          // Allow the owning vendor to create/update/delete their own products.
-          // The product's vendorId must match the vendor in the path.
           allow create: if isOwner(vendorId) && request.resource.data.vendorId == vendorId;
           allow update: if isOwner(vendorId) || isAdmin();
           allow delete: if isOwner(vendorId) || isAdmin();
@@ -142,7 +133,13 @@ service cloud.firestore {
       allow delete: if isOwner(customerId);
 
       match /orderItems/{orderItemId} {
-        allow get, list, create, update, delete: if isOwner(customerId) || isAdmin();
+        // A vendor can read the items of an order placed with them.
+        allow get, list: if isOwner(customerId) 
+                         || isAdmin() 
+                         || request.auth.uid == get(/databases/$(database)/documents/customers/$(customerId)/orders/$(orderId)).data.vendorId;
+
+        // Only the customer who owns the order (or an admin) can create/modify the items within it.
+        allow create, update, delete: if isOwner(customerId) || isAdmin();
       }
     }
     

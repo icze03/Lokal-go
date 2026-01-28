@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import Image from "next/image";
 
 
 const StatusBadge = ({ status }: { status: string }) => {
@@ -19,33 +21,38 @@ const StatusBadge = ({ status }: { status: string }) => {
     return <Badge variant={variant}>{status.replace('-', ' ')}</Badge>
 }
 
-const VendorOrderStatusButton = ({ order, vendor }: { order: any, vendor: any }) => {
-    const [isLoading, setIsLoading] = useState(false);
+function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
+    const [isUpdating, setIsUpdating] = useState(false);
+    const [open, setOpen] = useState(false);
     const firestore = useFirestore();
     const { toast } = useToast();
     const { user } = useUser();
 
+    const orderItemsQuery = useMemoFirebase(() => {
+        if (!firestore || !order) return null;
+        return collection(firestore, `customers/${order.customerId}/orders/${order.id}/orderItems`);
+    }, [firestore, order]);
+
+    const { data: orderItems, isLoading: itemsLoading } = useCollection(orderItemsQuery);
+
     const handleUpdate = async (newStatus: string) => {
         if (!firestore || !user) return;
-        setIsLoading(true);
+        setIsUpdating(true);
         
         const batch = writeBatch(firestore);
 
-        // Ref to the vendor's copy of the order
         const vendorOrderRef = doc(firestore, 'vendors', user.uid, 'orders', order.id);
         batch.update(vendorOrderRef, { status: newStatus });
 
-        // Ref to the customer's copy of the order
         const customerOrderRef = doc(firestore, 'customers', order.customerId, 'orders', order.id);
         batch.update(customerOrderRef, { status: newStatus });
         
         try {
-            // If the order is ready for pickup, also add it to the public 'availableOrders' collection
             if (newStatus === 'ready-for-pickup' && vendor) {
                 const availableOrderRef = doc(firestore, 'availableOrders', order.id);
                 const orderWithVendorInfo = {
                     ...order,
-                    status: newStatus, // Ensure the status is updated in the available order
+                    status: newStatus,
                     vendorName: vendor.name,
                     vendorAddress: vendor.address,
                 };
@@ -65,33 +72,97 @@ const VendorOrderStatusButton = ({ order, vendor }: { order: any, vendor: any })
                 description: "Could not update order status. Please try again."
             });
         } finally {
-            setIsLoading(false);
+            setIsUpdating(false);
+            if (newStatus === 'ready-for-pickup') {
+                setOpen(false);
+            }
         }
-    }
+    };
 
-    switch (order.status) {
-        case 'new':
-            return (
-                <Button onClick={() => handleUpdate('in-progress')} disabled={isLoading} size="sm">
-                    {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    Accept Order
-                </Button>
-            );
-        case 'in-progress':
-            return (
-                <Button onClick={() => handleUpdate('ready-for-pickup')} disabled={isLoading} size="sm">
-                    {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    Ready for Pickup
-                </Button>
-            );
-        case 'ready-for-pickup':
-            return (
-                <Button variant="outline" disabled size="sm">Awaiting Rider</Button>
-            );
-        default:
-            return <StatusBadge status={order.status} />;
-    }
-};
+    const renderActionButton = () => {
+        switch (order.status) {
+            case 'new':
+                return (
+                    <Button onClick={() => handleUpdate('in-progress')} disabled={isUpdating}>
+                        {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Accept Order
+                    </Button>
+                );
+            case 'in-progress':
+                return (
+                    <Button onClick={() => handleUpdate('ready-for-pickup')} disabled={isUpdating}>
+                        {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Ready for Pickup
+                    </Button>
+                );
+            case 'ready-for-pickup':
+                return <Button variant="outline" disabled>Awaiting Rider</Button>;
+            default:
+                // For 'completed', 'cancelled', 'out-for-delivery' etc. don't show a button.
+                return null;
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm">Manage</Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Order #{order.id.substring(0, 7)}</DialogTitle>
+                    <DialogDescription>
+                        From Customer #{order.customerId.substring(0,5)} on {new Date(order.createdAt.seconds * 1000).toLocaleDateString()}
+                    </DialogDescription>
+                </DialogHeader>
+                {itemsLoading ? (
+                    <div className="flex justify-center items-center h-40">
+                        <Loader2 className="h-8 w-8 animate-spin" />
+                    </div>
+                ) : (
+                    <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="w-[64px] hidden sm:table-cell">Item</TableHead>
+                                    <TableHead>Product</TableHead>
+                                    <TableHead className="text-center">Qty</TableHead>
+                                    <TableHead className="text-right">Price</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {orderItems && orderItems.map((item: any) => (
+                                    <TableRow key={item.id}>
+                                        <TableCell className="hidden sm:table-cell">
+                                            <Image 
+                                                src={item.imageUrl} 
+                                                alt={item.name} 
+                                                width={64} 
+                                                height={64} 
+                                                className="rounded-md object-cover"
+                                            />
+                                        </TableCell>
+                                        <TableCell className="font-medium">{item.name}</TableCell>
+                                        <TableCell className="text-center">{item.quantity}</TableCell>
+                                        <TableCell className="text-right">₱{item.price.toFixed(2)}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                )}
+                <DialogFooter className="sm:justify-between items-center pt-4 border-t gap-2">
+                    <div className="font-bold text-lg">
+                        Total: ₱{order.total.toFixed(2)}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        {renderActionButton()}
+                    </div>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 export default function OrdersPage() {
     const { user } = useUser();
@@ -135,8 +206,9 @@ export default function OrdersPage() {
                                     <TableHead>Order ID</TableHead>
                                     <TableHead className="hidden sm:table-cell">Date</TableHead>
                                     <TableHead className="hidden md:table-cell">Customer</TableHead>
-                                    <TableHead className="text-right">Amount</TableHead>
-                                    <TableHead className="w-[180px] text-center">Action</TableHead>
+                                    <TableHead>Amount</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead className="text-right">Action</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -146,15 +218,18 @@ export default function OrdersPage() {
                                             <TableCell className="font-medium">#{order.id.substring(0, 7)}</TableCell>
                                             <TableCell className="hidden sm:table-cell">{new Date(order.createdAt.seconds * 1000).toLocaleDateString()}</TableCell>
                                             <TableCell className="hidden md:table-cell">Customer #{order.customerId.substring(0, 5)}</TableCell>
-                                            <TableCell className="text-right">₱{order.total.toFixed(2)}</TableCell>
-                                            <TableCell className="text-center">
-                                               <VendorOrderStatusButton order={order} vendor={vendor} />
+                                            <TableCell>₱{order.total.toFixed(2)}</TableCell>
+                                            <TableCell>
+                                                <StatusBadge status={order.status} />
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                               <OrderDetailsDialog order={order} vendor={vendor} />
                                             </TableCell>
                                         </TableRow>
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={5} className="h-24 text-center">
+                                        <TableCell colSpan={6} className="h-24 text-center">
                                             You haven't received any orders yet.
                                         </TableCell>
                                     </TableRow>
