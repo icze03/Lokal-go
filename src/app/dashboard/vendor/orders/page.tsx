@@ -36,7 +36,7 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
     const { data: orderItems, isLoading: itemsLoading } = useCollection(orderItemsQuery);
 
     const handleUpdate = async (newStatus: string) => {
-        if (!firestore || !user) return;
+        if (!firestore || !user || !vendor) return;
         setIsUpdating(true);
         
         const batch = writeBatch(firestore);
@@ -47,8 +47,18 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
         const customerOrderRef = doc(firestore, 'customers', order.customerId, 'orders', order.id);
         batch.update(customerOrderRef, { status: newStatus });
         
-        // Logic to write to 'availableOrders' collection is removed.
-        // Riders will now query the 'orders' collection group directly.
+        // If the order is ready for pickup, add it to the `availableOrders` collection.
+        if (newStatus === 'ready-for-pickup') {
+            const availableOrderRef = doc(firestore, 'availableOrders', order.id);
+            // Ensure vendor name and address are included for the rider.
+            const orderForRider = {
+                ...order,
+                status: newStatus,
+                vendorName: vendor.name || 'Unknown Vendor',
+                vendorAddress: vendor.address || 'Address not available',
+            };
+            batch.set(availableOrderRef, orderForRider);
+        }
 
         try {
             await batch.commit();

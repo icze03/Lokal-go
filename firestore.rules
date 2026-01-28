@@ -64,9 +64,10 @@ service cloud.firestore {
     
     match /{path=**}/orders/{orderId} {
         // Admins can read all orders.
-        // Approved riders can list orders that are ready for pickup. This enables the main rider dashboard view.
-        allow get: if isAdmin() || isApprovedRider();
-        allow list: if isAdmin() || (isApprovedRider() && request.query.get('status') == 'ready-for-pickup');
+        // Approved riders can get orders assigned to them.
+        allow get: if isAdmin() || (isApprovedRider() && resource.data.riderId == request.auth.uid);
+        // Listing the entire collection group is restricted to admins for performance and security.
+        allow list: if isAdmin();
     }
 
 
@@ -151,9 +152,12 @@ service cloud.firestore {
     // =========================
     
     match /availableOrders/{orderId} {
-        // This collection is being deprecated in favor of a collection group query.
-        // For now, restrict access to prevent confusion.
-        allow read, write: if false;
+      // An approved vendor can create an order that is available for pickup.
+      allow create: if isApprovedVendor(request.resource.data.vendorId);
+      // An approved rider can see the list of available orders.
+      allow read: if isApprovedRider();
+      // An approved rider can accept an order by deleting it from the available pool.
+      allow delete: if isApprovedRider();
     }
 
     match /riderDeliveries/{riderId}/orders/{orderId} {
