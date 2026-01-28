@@ -109,8 +109,8 @@ service cloud.firestore {
         match /orders/{orderId} {
             allow get, list: if isOwner(vendorId) || isAdmin();
             allow create: if isCreatingValidVendorOrder(vendorId);
-            // A vendor can update their own orders. A rider can accept a ready order.
-            allow update: if isOwner(vendorId) || (isRider() && resource.data.status == 'ready-for-pickup');
+            // A vendor can update their own orders. An assigned rider can update it. A rider can accept a ready order.
+            allow update: if isOwner(vendorId) || isOrderRider() || (isRider() && resource.data.status == 'ready-for-pickup');
             allow delete: if false;
         }
 
