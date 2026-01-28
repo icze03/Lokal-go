@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
-import { collection, doc, writeBatch } from "firebase/firestore";
+import { collection, doc, writeBatch, query, where, collectionGroup } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
@@ -39,10 +39,10 @@ export default function RiderDashboardPage() {
 
     const {data: rider, isLoading: isRiderLoading} = useDoc(riderRef);
 
+    // This query is now a collectionGroup query that finds all orders across all vendors that are ready for pickup.
     const availableOrdersQuery = useMemoFirebase(() => {
-        // Only fetch available orders if the rider is loaded and their status is 'active'.
         if (!firestore || !rider || rider.status !== 'active') return null;
-        return collection(firestore, "availableOrders");
+        return query(collectionGroup(firestore, "orders"), where('status', '==', 'ready-for-pickup'));
     }, [firestore, rider]);
 
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(availableOrdersQuery);
@@ -56,7 +56,7 @@ export default function RiderDashboardPage() {
         try {
             const updates = { status: 'out-for-delivery', riderId: user.uid, riderName: `${rider.firstName} ${rider.lastName}` };
 
-            // Update the original order documents
+            // Update the original order documents for both vendor and customer
             const vendorOrderRef = doc(firestore, 'vendors', order.vendorId, 'orders', order.id);
             batch.update(vendorOrderRef, updates);
             
@@ -67,9 +67,7 @@ export default function RiderDashboardPage() {
             const riderDeliveryRef = doc(firestore, `riderDeliveries/${user.uid}/orders`, order.id);
             batch.set(riderDeliveryRef, { ...order, ...updates });
 
-            // Remove the order from the public 'availableOrders' list
-            const availableOrderRef = doc(firestore, 'availableOrders', order.id);
-            batch.delete(availableOrderRef);
+            // NOTE: We no longer need to delete from 'availableOrders' because we are querying the source directly.
 
             await batch.commit();
 

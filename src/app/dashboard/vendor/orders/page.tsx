@@ -47,23 +47,8 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
         const customerOrderRef = doc(firestore, 'customers', order.customerId, 'orders', order.id);
         batch.update(customerOrderRef, { status: newStatus });
         
-        let availableOrderData;
-        if (newStatus === 'ready-for-pickup') {
-            if (!vendor?.name || !vendor?.address) {
-                toast({
-                    title: "Profile Incomplete",
-                    description: "Your store name or address is missing. Please update your profile in Settings for riders to see it.",
-                });
-            }
-            const availableOrderRef = doc(firestore, 'availableOrders', order.id);
-            availableOrderData = {
-                ...order,
-                status: newStatus,
-                vendorName: vendor?.name || 'Unknown Vendor',
-                vendorAddress: vendor?.address || 'Address Not Available',
-            };
-            batch.set(availableOrderRef, availableOrderData);
-        }
+        // Logic to write to 'availableOrders' collection is removed.
+        // Riders will now query the 'orders' collection group directly.
 
         try {
             await batch.commit();
@@ -71,6 +56,7 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
                 title: "Status Updated",
                 description: `Order #${order.id.substring(0,7)} is now ${newStatus.replace('-', ' ')}.`,
             });
+            setOpen(false); // Close dialog on successful update
         } catch (error) {
             console.error("Error updating order status:", error);
 
@@ -80,7 +66,6 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
                 requestResourceData: { 
                     vendorOrderUpdate: { status: newStatus },
                     customerOrderUpdate: { status: newStatus },
-                    availableOrderCreate: availableOrderData 
                 },
             });
             errorEmitter.emit('permission-error', permissionError);
@@ -92,9 +77,6 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
             });
         } finally {
             setIsUpdating(false);
-            if (newStatus === 'ready-for-pickup') {
-                setOpen(false);
-            }
         }
     };
 

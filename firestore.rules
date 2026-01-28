@@ -22,7 +22,7 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
     }
     function isApprovedVendor(vendorId) {
-       return exists(/databases/$(database)/documents/vendors/$(vendorId)) && get(/databases/$(database)/documents/vendors/$(vendorId)).data.status == 'active';
+       return isVendor() && get(/databases/$(database)/documents/vendors/$(vendorId)).data.status == 'active';
     }
     function isAdmin() {
       return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
@@ -63,7 +63,10 @@ service cloud.firestore {
     }
     
     match /{path=**}/orders/{orderId} {
-        allow read: if isAdmin();
+        // Admins can read all orders.
+        // Approved riders can list orders that are ready for pickup. This enables the main rider dashboard view.
+        allow get: if isAdmin() || isApprovedRider();
+        allow list: if isAdmin() || (isApprovedRider() && request.query.get('status') == 'ready-for-pickup');
     }
 
 
@@ -106,7 +109,7 @@ service cloud.firestore {
         match /orders/{orderId} {
             allow get, list: if isOwner(vendorId) || isAdmin();
             allow create: if isCreatingValidVendorOrder(vendorId);
-            allow update: if isOwner(vendorId) || isRider();
+            allow update: if (isOwner(vendorId) || isRider()) && isApprovedVendor(vendorId);
             allow delete: if false;
         }
 
@@ -148,9 +151,9 @@ service cloud.firestore {
     // =========================
     
     match /availableOrders/{orderId} {
-        allow get, list: if isApprovedRider() || isAdmin();
-        allow create: if request.auth.uid == request.resource.data.vendorId;
-        allow update, delete: if isApprovedRider() || isAdmin();
+        // This collection is being deprecated in favor of a collection group query.
+        // For now, restrict access to prevent confusion.
+        allow read, write: if false;
     }
 
     match /riderDeliveries/{riderId}/orders/{orderId} {

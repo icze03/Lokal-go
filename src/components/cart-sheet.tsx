@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -53,10 +52,12 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     startTransition(async () => {
         const vendorId = cart[0].vendorId;
 
-        // Fetch vendor data to get the name
+        // Fetch vendor data to get the name and address
         const vendorDocRef = doc(firestore, 'vendors', vendorId);
         const vendorSnap = await getDoc(vendorDocRef);
-        const vendorName = vendorSnap.data()?.name || `Vendor #${vendorId.substring(0,5)}`;
+        const vendorData = vendorSnap.data();
+        const vendorName = vendorData?.name || `Vendor #${vendorId.substring(0,5)}`;
+        const vendorAddress = vendorData?.address || 'Address Not Available';
 
         // Fetch the customer's document to get their address and name
         const customerDocRef = doc(firestore, 'customers', user.uid);
@@ -81,6 +82,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             customerName: customerName,
             vendorId: vendorId,
             vendorName: vendorName,
+            vendorAddress: vendorAddress,
             customerAddress: customerAddress,
             total: subtotal,
             status: 'new',
