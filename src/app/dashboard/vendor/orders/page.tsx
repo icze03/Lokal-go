@@ -1,6 +1,6 @@
 'use client';
 
-import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
+import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc, errorEmitter, FirestorePermissionError } from "@/firebase";
 import { collection, query, orderBy, doc, writeBatch } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -47,18 +47,19 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
         const customerOrderRef = doc(firestore, 'customers', order.customerId, 'orders', order.id);
         batch.update(customerOrderRef, { status: newStatus });
         
-        try {
-            if (newStatus === 'ready-for-pickup' && vendor) {
-                const availableOrderRef = doc(firestore, 'availableOrders', order.id);
-                const orderWithVendorInfo = {
-                    ...order,
-                    status: newStatus,
-                    vendorName: vendor.name,
-                    vendorAddress: vendor.address,
-                };
-                batch.set(availableOrderRef, orderWithVendorInfo);
-            }
+        let availableOrderData;
+        if (newStatus === 'ready-for-pickup' && vendor) {
+            const availableOrderRef = doc(firestore, 'availableOrders', order.id);
+            availableOrderData = {
+                ...order,
+                status: newStatus,
+                vendorName: vendor.name,
+                vendorAddress: vendor.address,
+            };
+            batch.set(availableOrderRef, availableOrderData);
+        }
 
+        try {
             await batch.commit();
             toast({
                 title: "Status Updated",
@@ -66,10 +67,22 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
             });
         } catch (error) {
             console.error("Error updating order status:", error);
+
+            const permissionError = new FirestorePermissionError({
+                path: `batch write involving vendors/${user.uid}/orders/${order.id}`, // Best guess path
+                operation: 'write',
+                requestResourceData: { 
+                    vendorOrderUpdate: { status: newStatus },
+                    customerOrderUpdate: { status: newStatus },
+                    availableOrderCreate: availableOrderData 
+                },
+            });
+            errorEmitter.emit('permission-error', permissionError);
+
             toast({
                 variant: "destructive",
                 title: "Update Failed",
-                description: "Could not update order status. Please try again."
+                description: "Could not update order status. Please check permissions."
             });
         } finally {
             setIsUpdating(false);

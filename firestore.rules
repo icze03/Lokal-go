@@ -22,7 +22,7 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
     }
     function isApprovedVendor(vendorId) {
-       return isVendor() && get(/databases/$(database)/documents/vendors/$(vendorId)).data.status == 'active';
+       return exists(/databases/$(database)/documents/vendors/$(vendorId)) && get(/databases/$(database)/documents/vendors/$(vendorId)).data.status == 'active';
     }
     function isAdmin() {
       return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
@@ -149,7 +149,7 @@ service cloud.firestore {
     
     match /availableOrders/{orderId} {
         allow get, list: if isApprovedRider() || isAdmin();
-        allow create: if request.auth.uid == request.resource.data.vendorId && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status == 'active';
+        allow create: if isApprovedVendor(request.auth.uid) && request.auth.uid == request.resource.data.vendorId;
         allow update, delete: if isApprovedRider() || isAdmin();
     }
 
