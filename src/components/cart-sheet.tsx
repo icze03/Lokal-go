@@ -65,6 +65,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
         const customerData = customerSnap.data();
         const customerAddress = customerData?.address || 'No address provided';
         const customerName = `${customerData?.firstName || ''} ${customerData?.lastName || ''}`.trim() || `Customer #${user.uid.substring(0,5)}`;
+        const customerPhone = customerData?.phone || 'No phone provided';
 
         const batch = writeBatch(firestore);
 
@@ -80,6 +81,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             id: customerOrderRef.id,
             customerId: user.uid,
             customerName: customerName,
+            customerPhone: customerPhone,
             vendorId: vendorId,
             vendorName: vendorName,
             vendorAddress: vendorAddress,
@@ -247,3 +249,5 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     </Sheet>
   );
 }
+
+    

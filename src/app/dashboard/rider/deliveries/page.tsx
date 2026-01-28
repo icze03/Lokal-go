@@ -22,6 +22,8 @@ type Delivery = {
     total: number;
     status: string;
     customerAddress: string;
+    customerName?: string;
+    customerPhone?: string;
     noteToRider?: string;
     landmark?: string;
     itemsSummary?: { name: string; quantity: number }[];
@@ -121,8 +123,16 @@ export default function RiderDeliveriesPage() {
                                 )}
                                 <div>
                                     <p className="text-sm font-semibold">Deliver to:</p>
+                                    <p className="text-sm text-muted-foreground font-medium">{delivery.customerName || 'Customer'}</p>
                                     <p className="text-sm text-muted-foreground">{delivery.customerAddress}</p>
                                 </div>
+
+                                {delivery.customerPhone && (
+                                    <div>
+                                        <p className="text-sm font-semibold">Contact:</p>
+                                        <p className="text-sm text-muted-foreground">{delivery.customerPhone}</p>
+                                    </div>
+                                )}
 
                                 {(delivery.landmark || delivery.noteToRider) && <Separator />}
 
@@ -156,3 +166,5 @@ export default function RiderDeliveriesPage() {
         </div>
     );
 }
+
+    
