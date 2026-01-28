@@ -149,7 +149,7 @@ service cloud.firestore {
     
     match /availableOrders/{orderId} {
         allow get, list: if isApprovedRider() || isAdmin();
-        allow create: if isApprovedVendor(request.resource.data.vendorId);
+        allow create: if request.auth.uid == request.resource.data.vendorId && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.status == 'active';
         allow update, delete: if isApprovedRider() || isAdmin();
     }
 
