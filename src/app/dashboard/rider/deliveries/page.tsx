@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { collection, query, doc, updateDoc, deleteDoc, writeBatch } from "firebase/firestore";
+import { collection, query, doc, updateDoc, writeBatch } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
@@ -24,6 +24,7 @@ type Delivery = {
     customerAddress: string;
     noteToRider?: string;
     landmark?: string;
+    itemsSummary?: { name: string; quantity: number }[];
 };
 
 export default function RiderDeliveriesPage() {
@@ -56,7 +57,7 @@ export default function RiderDeliveriesPage() {
             batch.update(customerOrderRef, { status: 'completed' });
             
             const riderDeliveryRef = doc(firestore, `riderDeliveries/${user.uid}/orders`, delivery.id);
-            batch.delete(riderDeliveryRef);
+            batch.update(riderDeliveryRef, { status: 'completed' });
 
             await batch.commit();
 
@@ -76,6 +77,8 @@ export default function RiderDeliveriesPage() {
         }
     };
 
+    const activeDeliveries = deliveries?.filter(d => d.status === 'out-for-delivery') || [];
+
     return (
         <div className="space-y-6">
             <h1 className="text-3xl font-bold font-headline">My Active Deliveries</h1>
@@ -86,7 +89,7 @@ export default function RiderDeliveriesPage() {
                 </div>
             )}
 
-            {!isLoading && (!deliveries || deliveries.filter(d => d.status === 'out-for-delivery').length === 0) && (
+            {!isLoading && activeDeliveries.length === 0 && (
                 <Card>
                     <CardContent className="p-8 text-center">
                         <p className="text-muted-foreground">You have no active deliveries. Accept an order to get started!</p>
@@ -94,9 +97,9 @@ export default function RiderDeliveriesPage() {
                 </Card>
             )}
 
-            {!isLoading && deliveries && deliveries.filter(d => d.status === 'out-for-delivery').length > 0 && (
+            {!isLoading && activeDeliveries.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {deliveries.filter(d => d.status === 'out-for-delivery').map(delivery => (
+                    {activeDeliveries.map(delivery => (
                         <Card key={delivery.id} className="flex flex-col">
                             <CardHeader>
                                 <CardTitle>Order #{delivery.id.substring(0,7)}</CardTitle>
@@ -105,7 +108,17 @@ export default function RiderDeliveriesPage() {
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4 flex-grow">
-                                <p className="text-sm">Status: <span className="font-medium capitalize text-primary">{delivery.status.replace('-', ' ')}</span></p>
+                                {delivery.itemsSummary && delivery.itemsSummary.length > 0 && (
+                                     <div>
+                                        <p className="text-sm font-semibold">Items:</p>
+                                        <p className="text-sm text-muted-foreground">
+                                            {delivery.itemsSummary[0].quantity}x {delivery.itemsSummary[0].name}
+                                            {delivery.itemsSummary.length > 1 && (
+                                                <span className="font-medium"> +{delivery.itemsSummary.length - 1} more</span>
+                                            )}
+                                        </p>
+                                    </div>
+                                )}
                                 <div>
                                     <p className="text-sm font-semibold">Deliver to:</p>
                                     <p className="text-sm text-muted-foreground">{delivery.customerAddress}</p>

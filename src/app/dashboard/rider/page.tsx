@@ -23,6 +23,7 @@ type Order = {
     status: string;
     vendorName?: string;
     vendorAddress?: string;
+    itemsSummary?: { name: string; quantity: number }[];
 };
 
 export default function RiderDashboardPage() {
@@ -140,6 +141,17 @@ export default function RiderDashboardPage() {
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
+                                {order.itemsSummary && order.itemsSummary.length > 0 && (
+                                    <div className="mb-2">
+                                        <p className="text-sm font-semibold">Items:</p>
+                                        <p className="text-sm text-muted-foreground">
+                                            {order.itemsSummary[0].quantity}x {order.itemsSummary[0].name}
+                                            {order.itemsSummary.length > 1 && (
+                                                <span className="font-medium"> +{order.itemsSummary.length - 1} more</span>
+                                            )}
+                                        </p>
+                                    </div>
+                                )}
                                 <p className="text-sm text-muted-foreground">
                                     Pickup at: {order.vendorAddress || 'Address not available'}
                                 </p>

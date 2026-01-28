@@ -20,6 +20,7 @@ type Delivery = {
     total: number;
     status: string;
     createdAt: { seconds: number; };
+    itemsSummary?: { name: string; quantity: number }[];
 };
 
 export default function RiderHistoryPage() {
@@ -65,6 +66,7 @@ export default function RiderHistoryPage() {
                                 <TableRow>
                                 <TableHead>Order ID</TableHead>
                                 <TableHead>Date</TableHead>
+                                <TableHead>Items</TableHead>
                                 <TableHead>Status</TableHead>
                                 <TableHead className="text-right">Earnings</TableHead>
                                 </TableRow>
@@ -76,6 +78,18 @@ export default function RiderHistoryPage() {
                                             <TableCell className="font-medium">#{delivery.id.substring(0, 7)}</TableCell>
                                             <TableCell>{new Date(delivery.createdAt.seconds * 1000).toLocaleDateString()}</TableCell>
                                             <TableCell>
+                                                {delivery.itemsSummary && delivery.itemsSummary.length > 0 ? (
+                                                    <div className="text-xs text-muted-foreground">
+                                                        <span>{delivery.itemsSummary[0].quantity}x {delivery.itemsSummary[0].name}</span>
+                                                        {delivery.itemsSummary.length > 1 && (
+                                                            <span className="font-medium"> +{delivery.itemsSummary.length - 1} more</span>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">N/A</span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
                                                 <Badge variant="default" className="capitalize">{delivery.status}</Badge>
                                             </TableCell>
                                             <TableCell className="text-right">₱{delivery.total.toFixed(2)}</TableCell>
@@ -83,7 +97,7 @@ export default function RiderHistoryPage() {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={4} className="h-24 text-center">
+                                        <TableCell colSpan={5} className="h-24 text-center">
                                             You have no completed deliveries yet.
                                         </TableCell>
                                     </TableRow>
