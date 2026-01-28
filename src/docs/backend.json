@@ -158,13 +158,25 @@
           "type": "string",
           "description": "The ID of the customer who placed the order."
         },
+        "customerName": {
+          "type": "string",
+          "description": "The name of the customer who placed the order."
+        },
         "vendorId": {
           "type": "string",
           "description": "The ID of the vendor the order was placed with."
         },
+        "riderId": {
+          "type": "string",
+          "description": "The ID of the rider delivering the order."
+        },
+        "riderName": {
+          "type": "string",
+          "description": "The name of the rider delivering the order."
+        },
         "customerAddress": {
-            "type": "string",
-            "description": "The delivery address for the order."
+          "type": "string",
+          "description": "The delivery address for the order."
         },
         "total": {
           "type": "number",
@@ -172,16 +184,55 @@
         },
         "status": {
           "type": "string",
-          "enum": ["new", "in-progress", "ready-for-pickup", "out-for-delivery", "completed", "cancelled"],
+          "enum": [
+            "new",
+            "in-progress",
+            "ready-for-pickup",
+            "out-for-delivery",
+            "completed",
+            "cancelled"
+          ],
           "description": "The current status of the order."
         },
         "createdAt": {
           "type": "string",
           "format": "date-time",
           "description": "Timestamp when the order was created."
+        },
+        "noteToRider": {
+          "type": "string",
+          "description": "A special note from the customer to the delivery rider."
+        },
+        "landmark": {
+          "type": "string",
+          "description": "A nearby landmark to help the rider find the delivery location."
+        },
+        "itemsSummary": {
+          "type": "array",
+          "description": "A summary of items in the order for quick display.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              }
+            },
+            "required": ["name", "quantity"]
+          }
         }
       },
-      "required": ["id", "customerId", "vendorId", "total", "status", "createdAt", "customerAddress"]
+      "required": [
+        "id",
+        "customerId",
+        "vendorId",
+        "total",
+        "status",
+        "createdAt",
+        "customerAddress"
+      ]
     },
     "OrderItem": {
       "$schema": "http://json-schema.org/draft-07/schema#",

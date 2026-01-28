@@ -53,19 +53,27 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
     startTransition(async () => {
         const vendorId = cart[0].vendorId;
 
-        // Fetch the customer's document to get their address
+        // Fetch the customer's document to get their address and name
         const customerDocRef = doc(firestore, 'customers', user.uid);
         const customerSnap = await getDoc(customerDocRef);
         const customerData = customerSnap.data();
         const customerAddress = customerData?.address || 'No address provided';
+        const customerName = `${customerData?.firstName || ''} ${customerData?.lastName || ''}`.trim() || `Customer #${user.uid.substring(0,5)}`;
 
         const batch = writeBatch(firestore);
+
+        // Create a summary of items for quick display
+        const itemsSummary = cart.map(item => ({
+            name: item.name,
+            quantity: item.quantity
+        }));
 
         // 1. Create the main order document for the customer
         const customerOrderRef = doc(collection(firestore, `customers/${user.uid}/orders`));
         const orderData = {
             id: customerOrderRef.id,
             customerId: user.uid,
+            customerName: customerName,
             vendorId: vendorId,
             customerAddress: customerAddress,
             total: subtotal,
@@ -73,6 +81,7 @@ export function CartSheet({ children }: { children: React.ReactNode }) {
             noteToRider: noteToRider,
             landmark: landmark,
             createdAt: serverTimestamp(),
+            itemsSummary: itemsSummary, // Denormalized data
         };
         batch.set(customerOrderRef, orderData);
 

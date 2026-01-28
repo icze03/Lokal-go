@@ -112,7 +112,7 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
                 <DialogHeader>
                     <DialogTitle>Order #{order.id.substring(0, 7)}</DialogTitle>
                     <DialogDescription>
-                        From Customer #{order.customerId.substring(0,5)} on {new Date(order.createdAt.seconds * 1000).toLocaleDateString()}
+                        From {order.customerName || `Customer #${order.customerId.substring(0,5)}`} on {new Date(order.createdAt.seconds * 1000).toLocaleDateString()}
                     </DialogDescription>
                 </DialogHeader>
                 {itemsLoading ? (
@@ -206,6 +206,7 @@ export default function OrdersPage() {
                                     <TableHead>Order ID</TableHead>
                                     <TableHead className="hidden sm:table-cell">Date</TableHead>
                                     <TableHead className="hidden md:table-cell">Customer</TableHead>
+                                    <TableHead>Items</TableHead>
                                     <TableHead>Amount</TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead className="text-right">Action</TableHead>
@@ -217,7 +218,19 @@ export default function OrdersPage() {
                                         <TableRow key={order.id}>
                                             <TableCell className="font-medium">#{order.id.substring(0, 7)}</TableCell>
                                             <TableCell className="hidden sm:table-cell">{new Date(order.createdAt.seconds * 1000).toLocaleDateString()}</TableCell>
-                                            <TableCell className="hidden md:table-cell">Customer #{order.customerId.substring(0, 5)}</TableCell>
+                                            <TableCell className="hidden md:table-cell">{order.customerName || `Customer #${order.customerId.substring(0, 5)}`}</TableCell>
+                                            <TableCell>
+                                                {order.itemsSummary && order.itemsSummary.length > 0 ? (
+                                                    <div className="text-xs text-muted-foreground">
+                                                        <span>{order.itemsSummary[0].quantity}x {order.itemsSummary[0].name}</span>
+                                                        {order.itemsSummary.length > 1 && (
+                                                            <span className="font-medium"> +{order.itemsSummary.length - 1} more</span>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">N/A</span>
+                                                )}
+                                            </TableCell>
                                             <TableCell>₱{order.total.toFixed(2)}</TableCell>
                                             <TableCell>
                                                 <StatusBadge status={order.status} />
@@ -229,7 +242,7 @@ export default function OrdersPage() {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="h-24 text-center">
+                                        <TableCell colSpan={7} className="h-24 text-center">
                                             You haven't received any orders yet.
                                         </TableCell>
                                     </TableRow>
