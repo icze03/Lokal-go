@@ -64,7 +64,7 @@ export default function CustomerOrdersPage() {
                   orders.map((order) => (
                     <TableRow key={order.id}>
                       <TableCell className="font-medium">#{order.id.substring(0, 7)}</TableCell>
-                      <TableCell>{new Date(order.createdAt.seconds * 1000).toLocaleDateString()}</TableCell>
+                      <TableCell>{order.createdAt ? new Date(order.createdAt.seconds * 1000).toLocaleDateString() : 'Processing...'}</TableCell>
                       <TableCell>{order.vendorName || `Vendor #${order.vendorId.substring(0,5)}`}</TableCell>
                       <TableCell>
                         {order.itemsSummary && order.itemsSummary.length > 0 ? (
