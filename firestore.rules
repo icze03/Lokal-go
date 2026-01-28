@@ -110,7 +110,7 @@ service cloud.firestore {
         match /orders/{orderId} {
             allow get, list: if isOwner(vendorId) || isAdmin();
             allow create: if isCreatingValidVendorOrder(vendorId);
-            allow update: if (isOwner(vendorId) || isRider()) && isApprovedVendor(vendorId);
+            allow update: if isOwner(vendorId) || (isApprovedRider() && resource.data.status == 'ready-for-pickup');
             allow delete: if false;
         }
 
@@ -133,7 +133,7 @@ service cloud.firestore {
     match /customers/{customerId}/orders/{orderId} {
       allow get, list: if isOwner(customerId) || isOrderRider() || isAdmin();
       allow create: if isCreatingValidCustomerOrder(customerId);
-      allow update: if isOwner(customerId) || isRider() || isVendorForOrder();
+      allow update: if isOwner(customerId) || isVendorForOrder() || isOrderRider() || (isApprovedRider() && resource.data.status == 'ready-for-pickup');
       allow delete: if isOwner(customerId);
 
       match /orderItems/{orderItemId} {
