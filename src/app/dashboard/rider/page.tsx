@@ -96,37 +96,6 @@ export default function RiderDashboardPage() {
         )
     }
 
-    if (rider && rider.status === 'pending') {
-        return (
-            <div className="flex items-center justify-center h-full">
-                <Card className="max-w-lg text-center">
-                    <CardHeader>
-                        <CardTitle>Account Pending Approval</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <p>Your rider account is currently under review by our administrators. We will notify you once your account has been approved. Thank you for your patience.</p>
-                    </CardContent>
-                </Card>
-            </div>
-        );
-    }
-
-    if (rider && rider.status === 'suspended') {
-        return (
-            <div className="flex items-center justify-center h-full">
-                <Card className="max-w-lg text-center">
-                    <CardHeader>
-                        <CardTitle>Account Suspended</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <p>Your rider account has been suspended. Please contact support for more information.</p>
-                    </CardContent>
-                </Card>
-            </div>
-        );
-    }
-
-
     return (
         <div className="space-y-6">
             <h1 className="text-3xl font-bold font-headline">Available Orders for Pickup</h1>
