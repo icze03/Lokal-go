@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
-import { collection, doc, updateDoc, getDoc, setDoc, deleteDoc } from "firebase/firestore";
+import { collection, doc, writeBatch } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
@@ -51,23 +51,27 @@ export default function RiderDashboardPage() {
         if (!user || !firestore || !rider) return;
         setAcceptingId(order.id);
 
+        const batch = writeBatch(firestore);
+
         try {
             const updates = { status: 'out-for-delivery', riderId: user.uid, riderName: `${rider.firstName} ${rider.lastName}` };
 
             // Update the original order documents
             const vendorOrderRef = doc(firestore, 'vendors', order.vendorId, 'orders', order.id);
-            await updateDoc(vendorOrderRef, updates);
+            batch.update(vendorOrderRef, updates);
             
             const customerOrderRef = doc(firestore, 'customers', order.customerId, 'orders', order.id);
-            await updateDoc(customerOrderRef, updates);
+            batch.update(customerOrderRef, updates);
 
             // Add the order to the rider's personal delivery list
             const riderDeliveryRef = doc(firestore, `riderDeliveries/${user.uid}/orders`, order.id);
-            await setDoc(riderDeliveryRef, { ...order, ...updates });
+            batch.set(riderDeliveryRef, { ...order, ...updates });
 
             // Remove the order from the public 'availableOrders' list
             const availableOrderRef = doc(firestore, 'availableOrders', order.id);
-            await deleteDoc(availableOrderRef);
+            batch.delete(availableOrderRef);
+
+            await batch.commit();
 
             toast({
                 title: "Order Accepted",
