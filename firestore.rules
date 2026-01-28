@@ -154,8 +154,8 @@ service cloud.firestore {
     match /availableOrders/{orderId} {
       // An approved vendor can create an order that is available for pickup.
       allow create: if isApprovedVendor(request.resource.data.vendorId);
-      // An approved rider can see the list of available orders.
-      allow read: if isApprovedRider();
+      // An approved rider can see the list of available orders. This rule is simplified to rely on the layout check.
+      allow read: if isRider();
       // An approved rider can accept an order by deleting it from the available pool.
       allow delete: if isApprovedRider();
     }

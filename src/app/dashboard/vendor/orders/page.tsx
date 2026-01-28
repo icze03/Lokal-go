@@ -47,11 +47,10 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
         const customerOrderRef = doc(firestore, 'customers', order.customerId, 'orders', order.id);
         batch.update(customerOrderRef, { status: newStatus });
         
-        // If the order is ready for pickup, add it to the `availableOrders` collection.
+        let orderForRider: any = null;
         if (newStatus === 'ready-for-pickup') {
             const availableOrderRef = doc(firestore, 'availableOrders', order.id);
-            // Ensure vendor name and address are included for the rider.
-            const orderForRider = {
+            orderForRider = {
                 ...order,
                 status: newStatus,
                 vendorName: vendor.name || 'Unknown Vendor',
@@ -66,17 +65,22 @@ function OrderDetailsDialog({ order, vendor }: { order: any, vendor: any }) {
                 title: "Status Updated",
                 description: `Order #${order.id.substring(0,7)} is now ${newStatus.replace('-', ' ')}.`,
             });
-            setOpen(false); // Close dialog on successful update
+            setOpen(false);
         } catch (error) {
             console.error("Error updating order status:", error);
 
+            const resourceData: any = { 
+                vendorOrderUpdate: { status: newStatus },
+                customerOrderUpdate: { status: newStatus },
+            };
+            if (newStatus === 'ready-for-pickup') {
+                resourceData.availableOrderCreate = orderForRider;
+            }
+
             const permissionError = new FirestorePermissionError({
-                path: `batch write involving vendors/${user.uid}/orders/${order.id}`, // Best guess path
+                path: `batch write involving vendors/${user.uid}/orders/${order.id}`,
                 operation: 'write',
-                requestResourceData: { 
-                    vendorOrderUpdate: { status: newStatus },
-                    customerOrderUpdate: { status: newStatus },
-                },
+                requestResourceData: resourceData,
             });
             errorEmitter.emit('permission-error', permissionError);
 
