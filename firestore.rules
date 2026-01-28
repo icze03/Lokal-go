@@ -15,6 +15,7 @@ service cloud.firestore {
     function isRider() {
       return exists(/databases/$(database)/documents/riders/$(request.auth.uid));
     }
+    // DEPRECATED: This function causes issues in write/list rules.
     function isApprovedRider() {
       return isRider() && get(/databases/$(database)/documents/riders/$(request.auth.uid)).data.status == 'active';
     }
@@ -22,7 +23,7 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
     }
     function isApprovedVendor(vendorId) {
-       // This function is now reliable as it is not used in write/list rules.
+       // This function should only be used in read rules, not writes.
        return get(/databases/$(database)/documents/vendors/$(vendorId)).data.status == 'active';
     }
     function isAdmin() {
@@ -64,10 +65,7 @@ service cloud.firestore {
     }
     
     match /{path=**}/orders/{orderId} {
-        // Admins can read all orders.
-        // Approved riders can get orders assigned to them.
-        allow get: if isAdmin() || (isApprovedRider() && resource.data.riderId == request.auth.uid);
-        // Listing the entire collection group is restricted to admins for performance and security.
+        allow get: if isAdmin() || (isRider() && resource.data.riderId == request.auth.uid);
         allow list: if isAdmin();
     }
 
@@ -111,7 +109,8 @@ service cloud.firestore {
         match /orders/{orderId} {
             allow get, list: if isOwner(vendorId) || isAdmin();
             allow create: if isCreatingValidVendorOrder(vendorId);
-            allow update: if isOwner(vendorId) || (isApprovedRider() && resource.data.status == 'ready-for-pickup');
+            // A vendor can update their own orders. A rider can accept a ready order.
+            allow update: if isOwner(vendorId) || (isRider() && resource.data.status == 'ready-for-pickup');
             allow delete: if false;
         }
 
@@ -134,7 +133,9 @@ service cloud.firestore {
     match /customers/{customerId}/orders/{orderId} {
       allow get, list: if isOwner(customerId) || isOrderRider() || isAdmin();
       allow create: if isCreatingValidCustomerOrder(customerId);
-      allow update: if isOwner(customerId) || isVendorForOrder() || isOrderRider() || (isApprovedRider() && resource.data.status == 'ready-for-pickup');
+      // A customer can update their own order. A vendor can update an order for their store.
+      // An assigned rider can update. A new rider can accept a ready order.
+      allow update: if isOwner(customerId) || isVendorForOrder() || isOrderRider() || (isRider() && resource.data.status == 'ready-for-pickup');
       allow delete: if isOwner(customerId);
 
       match /orderItems/{orderItemId} {
