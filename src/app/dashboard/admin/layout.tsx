@@ -8,12 +8,35 @@ import {
     SidebarTrigger,
   } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/layout/dashboard-nav';
+import { useRole } from '@/hooks/use-role';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
   
 export default function AdminDashboardLayout({
     children,
 }: {
     children: React.ReactNode;
 }) {
+    const { role, loading } = useRole();
+    const router = useRouter();
+
+    useEffect(() => {
+      // If role check is complete and the user is not an admin, redirect them.
+      if (!loading && role !== 'admin') {
+        router.replace('/dashboard/redirect');
+      }
+    }, [role, loading, router]);
+
+    // Show a loading spinner while the role is being determined or if the user is not an admin.
+    if (loading || role !== 'admin') {
+      return (
+        <div className="flex min-h-screen items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+      );
+    }
+
     return (
         <SidebarProvider>
             <div className="flex min-h-screen">
