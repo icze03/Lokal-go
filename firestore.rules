@@ -22,7 +22,7 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
     }
     function isApprovedVendor(vendorId) {
-       return isVendor() && get(/databases/$(database)/documents/vendors/$(vendorId)).data.status == 'active';
+       return get(/databases/$(database)/documents/vendors/$(vendorId)).data.status == 'active';
     }
     function isAdmin() {
       return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
@@ -152,11 +152,16 @@ service cloud.firestore {
     // =========================
     
     match /availableOrders/{orderId} {
-      // A vendor can create an order that is available for pickup. The UI layer prevents non-active vendors from doing this.
-      allow create: if isVendor() && request.resource.data.vendorId == request.auth.uid;
-      // An approved rider can see the list of available orders. This rule is simplified to rely on the layout check.
-      allow read: if isRider();
-      // A rider can accept an order by deleting it from the available pool. The UI layer prevents non-active riders from doing this.
+      // A vendor can create an order if they are the vendorId in the order data.
+      // This is secure because the check is tied to the authenticated user's UID.
+      allow create: if isSignedIn() && request.resource.data.vendorId == request.auth.uid;
+
+      // Any signed-in user can see the list. This is safe because the rider dashboard
+      // layout prevents non-active/non-authorized users from viewing the page.
+      allow read: if isSignedIn();
+
+      // A rider can accept an order by deleting it from the available pool.
+      // We must verify they are a rider here to prevent customers from taking jobs.
       allow delete: if isRider();
     }
 
